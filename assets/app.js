@@ -129,7 +129,7 @@
       ['#relics','圣物与圣物匣','圣物属性、共鸣和供奉出率','710001','gem'],
       ['#boxes','宝箱掉落','去哪刷、多久掉一次、每件物品的开箱率','960111','chest'],
     ];
-    content.innerHTML = `<section class="hero"><div class="hero-content"><div class="game-label">Task Bar Hero v${esc(d.version)}</div><h1>任务栏图鉴</h1><p>查宝箱掉率、装备词条和魔方供奉。</p></div><div class="hero-inventory" aria-hidden="true">${['310017','160205','710001','193001','790001','920011','110001','191101'].map(key=>sprite(key,'gem','large')).join('')}</div></section>
+    content.innerHTML = `<section class="hero"><div class="hero-content"><div class="game-label">Task Bar Hero v${esc(d.version)}</div><h1>塔斯克巴英雄图鉴</h1><p>查宝箱掉率、装备词条和魔方供奉。</p></div><div class="hero-inventory" aria-hidden="true">${['310017','160205','710001','193001','790001','920011','110001','191101'].map(key=>sprite(key,'gem','large')).join('')}</div></section>
       <div class="archive-grid">${sections.map(([url,title,desc,key,iconName])=>`<a class="archive-card" href="${url}">${sprite(key,iconName,'large')}<span><strong>${title}</strong><small>${desc}</small></span></a>`).join('')}</div>
       <section aria-labelledby="featured"><div class="heading"><div><h2 id="featured">常查宝箱</h2><p>关卡宝箱与当前版本副本奖励</p></div>${a('#boxes','全部宝箱','heading-action')}</div><div class="box-grid featured">${latest.map(boxCard).join('')}</div></section>`;
   }
