@@ -35,12 +35,19 @@
   const aliases = ['爆伤','火伤','减cd','回血'];
   const expanded = ['暴击伤害','火焰伤害','冷却缩减','生命恢复'];
   const normalize = (s) => String(s ?? '').normalize('NFKC').toLowerCase().trim();
-  const matches = (word, ...fields) => {
+  const queryTerms = word => {
     let term = normalize(word);
     aliases.forEach((alias, i) => { term = term.replaceAll(alias, expanded[i]); });
-    const hay = normalize(fields.join(' '));
-    return term.split(/\s+/).every(part => hay.includes(part));
+    return term.split(/[\s,，、/]+/).filter(Boolean);
   };
+  const matches = (word, ...fields) => {
+    const hay = normalize(fields.join(' '));
+    return queryTerms(word).every(part=>hay.includes(part));
+  };
+  const nameRank = (term, id, name, en) =>
+    id === term || normalize(name) === term || normalize(en) === term ? 0 :
+      normalize(name).startsWith(term) || normalize(en).startsWith(term) ? 1 :
+        normalize(name).includes(term) || normalize(en).includes(term) ? 2 : 3;
   const boxesById = new Map(d.boxes.map(b => [b.id, b]));
   const coinsById = new Map(d.coins.offerings.map(o=>[o.id,o]));
   const relicById = new Map(d.relics.map(r=>[r.id,r]));
@@ -93,13 +100,14 @@
     });
   }
 
-  function listPage(panelId, filters, getRows, getCells, headers, size = 18) {
+  function listPage(panelId, filters, getRows, getCells, headers, size = 18, options = {}) {
     const p = $(panelId);
-    let page = 1;
+    let page = Math.max(1,Math.floor(options.initialPage || 1));
     function draw() {
       const rows = getRows();
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
       p.innerHTML = htmlTable(headers, rows.slice((page - 1) * size, page * size).map(getCells)) + pagination(rows.length, page, size);
+      options.afterDraw?.(page,rows.length);
     }
     const reset = () => { page = 1; draw(); };
     filters.forEach(id => {
@@ -116,13 +124,19 @@
     return `<tr><td>${entity(b.id,b.name,boxHref(b.id))}</td><td>${grade(b.grade)}</td><td>${esc(b.kind)}</td><td class="num">${b.cooldown ? `${fmt(b.cooldown)} 秒` : '—'}</td><td class="num">${fmt(totalSources)}</td></tr>`;
   }
   const boxHeaders = ['宝箱','稀有度','获取方式','掉箱冷却','获取途径数'];
+  const boxTabs = [['#boxes','宝箱列表'],['#boxes/rifts','闪耀与璀璨裂隙']];
+  const riftRewards = [['950901','90 级闪耀裂隙'],['955901','90 级璀璨裂隙']];
 
-  function boxCard(b) {
-    return `<a class="box-card ${esc(b.grade)}" href="${boxHref(b.id)}" title="${esc(b.en)}"><div class="box-card-top">${sprite(b.id,'chest','large')}<div>${grade(b.grade)}<span class="secondary">${esc(b.kind)}</span></div></div><h3>${esc(b.name)}</h3><div class="box-card-foot"><span>${b.cooldown ? `冷却 ${fmt(b.cooldown)} 秒` : `${fmt(b.sources.length)} 处可获取`}</span></div></a>`;
+  function boxCard(b, source = '') {
+    return `<a class="box-card ${esc(b.grade)}" href="${boxHref(b.id)}" title="${esc(b.en)}"><div class="box-card-top">${sprite(b.id,'chest','large')}<div>${grade(b.grade)}<span class="secondary">${esc(b.kind)}</span></div></div><h3>${esc(b.name)}</h3>${source ? `<p class="box-card-source">${esc(source)}</p>` : ''}<div class="box-card-foot"><span>${b.cooldown ? `冷却 ${fmt(b.cooldown)} 秒` : `${fmt(b.sources.length)} 处可获取`}</span></div></a>`;
   }
 
   function home() {
-    const latest = ['960111','961101','910651','920011','962111'].map(k => boxesById.get(k)).filter(Boolean);
+    const featured = [
+      ['920901','折磨 3-9「深渊之核」首领（与其他关卡共用掉落池）'],
+      ['925220','折磨瘟疫之地 20 首领'],
+      ...riftRewards,
+    ];
     const sections = [
       ['#guild','公会','祭坛掉率、纪念币供奉、公会等级','193001','guild'],
       ['#items','装备与材料','装备属性、材料能洗出的词条与范围','300001','shield'],
@@ -131,12 +145,13 @@
     ];
     content.innerHTML = `<section class="hero"><div class="hero-content"><div class="game-label">Task Bar Hero v${esc(d.version)}</div><h1>塔斯克巴英雄图鉴</h1><p>查宝箱掉率、装备词条和魔方供奉。</p></div><div class="hero-inventory" aria-hidden="true">${['310017','160205','710001','193001','790001','920011','110001','191101'].map(key=>sprite(key,'gem','large')).join('')}</div></section>
       <div class="archive-grid">${sections.map(([url,title,desc,key,iconName])=>`<a class="archive-card" href="${url}">${sprite(key,iconName,'large')}<span><strong>${title}</strong><small>${desc}</small></span></a>`).join('')}</div>
-      <section aria-labelledby="featured"><div class="heading"><div><h2 id="featured">常查宝箱</h2><p>关卡宝箱与当前版本副本奖励</p></div>${a('#boxes','全部宝箱','heading-action')}</div><div class="box-grid featured">${latest.map(boxCard).join('')}</div></section>`;
+      <section aria-labelledby="featured"><div class="heading"><h2 id="featured">常查宝箱</h2><div class="featured-links">${a('#boxes','全部宝箱','heading-action')}${a('#boxes/rifts','裂隙关卡与概率','heading-action')}</div></div><div class="box-grid featured">${featured.map(([id,source])=>boxCard(boxesById.get(id),source)).join('')}</div></section>
+      <p class="home-disclaimer">本站为玩家整理的非官方资料，仅供学习与交流。游戏内容及素材归原权利人所有。</p>`;
   }
 
   function boxes() {
     const kinds = [...new Set(d.boxes.map(b => b.kind))];
-    content.innerHTML = heading('宝箱与掉落', '点开宝箱就能看它在哪里掉、里面能开出什么。') +
+    content.innerHTML = heading('宝箱与掉落', '点开宝箱就能看它在哪里掉、里面能开出什么。') + sectionTabs(boxTabs,'#boxes') +
       `<div class="filters">${field('query','搜索宝箱名称或编号')}${select('kind','全部类别',kinds)}${select('grade','全部稀有度',Object.entries(d.grades))}</div><div id="box-display" class="tabs"><button type="button" data-format="cards" aria-pressed="true">图鉴</button><button type="button" data-format="table" aria-pressed="false">列表</button></div><div id="list"></div>`;
     let page = 1;
     let mode = 'cards';
@@ -144,7 +159,7 @@
       const filtered = d.boxes.filter(b => matches($('query').value,b.id,b.name,b.en) &&
         (!$('kind').value || b.kind === $('kind').value) && (!$('grade').value || b.grade === $('grade').value));
       const shown = filtered.slice((page-1)*18,page*18);
-      const listing = mode === 'cards' ? `<div class="box-grid">${shown.map(boxCard).join('') || '<p class="empty">没有找到符合条件的宝箱。</p>'}</div>` : `<div class="grid-wrap">${htmlTable(boxHeaders,shown.map(boxRow))}</div>`;
+      const listing = mode === 'cards' ? `<div class="box-grid">${shown.map(b=>boxCard(b)).join('') || '<p class="empty">没有找到符合条件的宝箱。</p>'}</div>` : `<div class="grid-wrap">${htmlTable(boxHeaders,shown.map(boxRow))}</div>`;
       $('list').innerHTML = listing + pagination(filtered.length,page,18);
     }
     $('query').addEventListener('input',()=>{ page=1;draw(); });
@@ -152,6 +167,32 @@
     bindPagination($('list'),next=>{ page=next;draw(); });
     $('box-display').addEventListener('click',event=>{ const b=event.target.closest('[data-format]');if(b){mode=b.dataset.format;$('box-display').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));draw();} });
     draw();
+  }
+
+  function rifts() {
+    const tiers = [
+      [40,['噩梦 1-1 至 3-4（Lv33–49）'],'噩梦 1–20'],
+      [50,['噩梦 3-5 至 3-9（Lv50–52）','地狱 1-1 至 2-4（Lv53–64）'],'—'],
+      [65,['地狱 2-5 至 3-9（Lv65–77）','折磨 1-1 至 1-2（Lv78–79）'],'地狱 1–20'],
+      [80,['折磨 1-3 至 2-8（Lv80–89）'],'—'],
+      [90,['折磨 2-9 至 3-9（Lv90–95）'],'折磨 1–20'],
+    ];
+    const rows = tiers.map(([level,stages,plague])=>
+      `<tr><td class="num number-accent">${level} 级</td><td class="wrap">${stages.map(esc).join('<br>')}</td><td class="wrap">${esc(plague)}</td></tr>`);
+    content.innerHTML = heading('闪耀与璀璨裂隙','v1.4.0 的裂隙开启条件、概率与关卡对照。') + sectionTabs(boxTabs,'#boxes/rifts') + `
+      <section class="rift-rules" aria-labelledby="rift-probabilities">
+        <h2 id="rift-probabilities">裂隙开启概率</h2>
+        ${summary([['首领变为闪耀首领','1%'],['封印宝箱开启璀璨裂隙','2.1%'],['一次首领挑战的两步合计','0.021%']])}
+        <p>噩梦及以上的普通关卡和瘟疫之地共有 141 张图符合条件，每次符合条件的首领登场时都有 1% 几率变为闪耀首领。击败闪耀首领且传送门有空位，才会开启对应等级的闪耀裂隙。</p>
+        <p>在任一档闪耀裂隙内击破封印宝箱，均有 2.1% 几率开启同级璀璨裂隙。以每次符合条件的首领挑战计算，1% × 2.1% = 0.021%，前提是有传送门空位，并在开启闪耀裂隙后击破封印宝箱。</p>
+      </section>
+      ${cardTable('各档裂隙对应关卡',['裂隙等级','普通关卡','瘟疫之地'],rows)}
+      <section class="section" aria-labelledby="rift-farming">
+        <div class="heading"><h2 id="rift-farming">刷 90 级裂隙</h2></div>
+        <p class="short-note">可刷折磨 2-9「法老陵墓」、3-1「雪原前哨」、3-9「深渊之核」或折磨瘟疫之地。选你打得最快的关卡，每小时能挑战更多次首领。折磨瘟疫之地还能顺带刷圣物。</p>
+        <div class="box-grid featured">${riftRewards.map(([id,source])=>boxCard(boxesById.get(id),source)).join('')}</div>
+      </section>
+      <p class="rift-references">数值来自 v1.4.0 客户端 StageInfoData.csv。${a('https://store.steampowered.com/news/app/3678970/view/272068436871348241','Steam 更新公告','heading-action')}${a('https://flex.shunshu-labo.org/en/tbh/rift/','Flex Games Wiki 关卡与概率对照','heading-action')}</p>`;
   }
 
   function eligible(box, settings) {
@@ -197,14 +238,16 @@
     poolsById.get(pool.id).push(pool.values);
   }
   const kinds = {MAIN_WEAPON:'主武器',SUB_WEAPON:'副武器',HELMET:'头盔',ARMOR:'盔甲',GLOVES:'手套',BOOTS:'鞋子',AMULET:'护符',NECKLACE:'项链',RING:'戒指',EARRING:'耳环',EAR_RING:'耳环',BRACER:'护腕',BRACELET:'手镯',BELT:'腰带',TRINKET:'饰品'};
-  const gearNames = {BOW:'弓',SWORD:'剑',AXE:'斧',DAGGER:'匕首',STAFF:'法杖',WAND:'魔杖',SCEPTER:'权杖',CROSSBOW:'弩',SHIELD:'盾牌',QUIVER:'箭袋',ORB:'法球',BOOK:'法典',TOME:'法典'};
+  const gearNames = {...kinds,BOW:'弓',SWORD:'剑',AXE:'斧',DAGGER:'匕首',STAFF:'法杖',WAND:'魔杖',SCEPTER:'权杖',CROSSBOW:'弩',SHIELD:'盾牌',QUIVER:'箭袋',ARROW:'箭矢',BOLT:'弩矢',HATCHET:'手斧',ORB:'法球',BOOK:'法典',TOME:'法典'};
   const slotName = slot => kinds[slot] || parts[slot] || '—';
+  const statNames = {AddHpPerHit:'命中回复生命',AllElementalResistance:'全元素抗性',AreaOfEffect:'范围效果',BaseAttackCountReduction:'普通攻击触发次数减少',CastSpeed:'施法速度',ChaosResistance:'混沌抗性',DamageReduction:'伤害减免',HpLeech:'生命偷取',HpRegenPerSec:'每秒生命恢复',IncreaseExpAmount:'经验获取增加',Multistrike:'多重打击',ProjectileCount:'投射物数量'};
+  const statName = name => statNames[name] || name;
   const cardTable = (title,headers,rows) => `<section class="section"><div class="heading"><h2>${esc(title)}</h2></div><div class="grid-wrap">${htmlTable(headers,rows)}</div></section>`;
   const rateCell = p => `<td class="num number-accent">${esc(probability(p))}</td>`;
   const timeIn = (value,unit) => value == null ? '—' : value ? `${fmt(value)} ${unit}` : '无';
   const summary = entries => `<dl class="feature-stats">${entries.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
   const materialName = key => `${label(key)}（${d.grades[d.items[key]?.[2]] || '—'}）`;
-  const rangeRows = values => values.map(v=>`<tr><td>${esc(v[0])}</td><td class="num number-accent">${esc(displayRange(v))}</td></tr>`);
+  const rangeRows = values => values.map(v=>`<tr><td>${esc(statName(v[0]))}</td><td class="num number-accent">${esc(displayRange(v))}</td></tr>`);
   const dropHeaders = ['宝箱','获取方式','掉箱冷却','开箱获得率'];
 
   function dropRow([key,rate], condition = '') {
@@ -308,19 +351,128 @@
     },['词条','等级','最低–最高','可用材料','装备部位']);
   }
 
-  function items(materials = false) {
-    const rows = itemRows.filter(([key,i])=>!i[5] && (materials ? i[4] === 'MATERIAL' : i[4] === 'GEAR' && !relicById.has(key) && !reliquaryById.has(key)));
-    const slots = [...new Set(rows.map(([,i])=>i[6]).filter(Boolean))].map(key=>[key,slotName(key)]);
-    const materialActions = new Map();
-    for (const m of d.mods) for (const [id,,action] of m.uses) materialActions.set(id,action);
-    const headers = materials ? ['材料','稀有度','用途'] : ['装备','稀有度','部位','等级'];
-    content.innerHTML = heading('装备与材料') + sectionTabs(itemTabs,materials ? '#items/materials' : '#items') +
-      `<div class="filters">${field('query',materials?'搜索材料名称':'搜索装备名称')}${select('item-kind',materials?'全部用途':'全部部位',materials?Object.entries(recipe):slots)}${select('item-grade','全部稀有度',gradeOptions)}</div><div id="list" class="grid-wrap"></div>`;
+  const gearGroups = [['','全部装备'],['MAIN_WEAPON','主武器'],['SUB_WEAPON','副武器'],['ARMOR','防具'],['ACCESSORY','饰品']];
+  const gearSorts = [['level-desc','等级从高到低'],['level-asc','等级从低到高'],['grade-desc','稀有度从高到低'],['grade-asc','稀有度从低到高'],['name','按名称']];
+  const gradeRank = new Map(gradeOptions.map(([key],i)=>[key,i]));
+  const levelLabel = level => level ? `${level} 级` : '—';
+  const gearGroup = part => ['HELMET','ARMOR','GLOVES','BOOTS'].includes(part) ? 'ARMOR' : part.endsWith('WEAPON') ? part : 'ACCESSORY';
+  const lostGear = item => /^lost\b/i.test(item[1]) || /^失[落去]/.test(item[0]);
+  const isGear = (key,item) => !item[5] && item[4] === 'GEAR' && !relicById.has(key) && !reliquaryById.has(key);
+  const searchableGear = itemRows.filter(([key,item])=>isGear(key,item)).map(([key,item])=>{
+    const [name,en,rarity,level,,,part,type,stats,pool,unique] = item;
+    const typeName = gearNames[type] || slotName(part);
+    const statList = [...stats,...(poolsById.get(pool) || [])].map(a=>statName(a[0]));
+    const effect = d.unique[unique] || '';
+    const searchText = normalize([key,name,en,d.grades[rarity],`${level}级`,levelLabel(level),slotName(part),typeName,
+      ...statList,effect,lostGear(item)?'失落装备 裂隙':'',statList.includes('生命偷取')?'吸血':''].join(' '));
+    return {key,item,typeName,group:gearGroup(part),searchText,lost:lostGear(item),effect};
+  });
+  const gearLevels = [...new Set(searchableGear.map(({item})=>item[3]).filter(Boolean))].sort((a,b)=>a-b).map(n=>[n,levelLabel(n)]);
+  const knownGearTypes = [...new Map(searchableGear.map(({item,typeName})=>[item[7],[item[7],typeName,gearGroup(item[6])]])).values()];
+  const byName = new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
+  const gearFields = [['q','query'],['type','gear-type'],['rarity','item-grade'],['min','gear-min'],['max','gear-max'],['series','gear-series'],['sort','gear-sort']];
+  let gearBack = '#items';
+
+  function gearPage(params) {
+    let group = gearGroups.some(([value])=>value === params.get('part')) ? params.get('part') : '';
+    const options = titles => titles.map(([key,title])=>`<option value="${esc(key)}">${esc(title)}</option>`).join('');
+    const control = (id,title,placeholder,choices) => `<label class="gear-control"><span>${title}</span><select id="${id}"><option value="">${placeholder}</option>${options(choices)}</select></label>`;
+    content.innerHTML = heading('装备与材料') + sectionTabs(itemTabs,'#items') +
+      `<div class="gear-finder"><div class="gear-search">${field('query','名称、英文名、编号或属性')}${button('#items','清空筛选','',false)}</div>
+      <div class="gear-groups" role="group" aria-label="装备类别">${gearGroups.map(([key,title])=>`<button type="button" class="button" data-gear-group="${key}">${title}</button>`).join('')}</div>
+      <div class="gear-filters">
+      ${control('gear-type','装备类型','全部类型',[])}
+      ${control('item-grade','稀有度','全部稀有度',gradeOptions)}
+      <fieldset class="gear-levels"><legend>装备等级</legend><select id="gear-min" aria-label="最低装备等级"><option value="">不限最低</option>${options(gearLevels)}</select><span aria-hidden="true">–</span><select id="gear-max" aria-label="最高装备等级"><option value="">不限最高</option>${options(gearLevels)}</select></fieldset>
+      ${control('gear-series','装备系列','全部系列',[['normal','常规装备'],['lost','失落装备']])}
+      ${control('gear-sort','排序','推荐顺序',gearSorts)}</div></div><p id="gear-count" class="gear-count" role="status"></p><div id="list" class="grid-wrap gear-results"></div>`;
+    const min = $('gear-min');
+    const max = $('gear-max');
+    const groups = content.querySelectorAll('[data-gear-group]');
+    const type = $('gear-type');
+    const refreshTypes = selected=>{
+      type.innerHTML = '<option value="">全部类型</option>' + options(knownGearTypes.filter(([, ,category])=>!group || group === category));
+      if ([...type.options].some(o=>o.value === selected)) type.value = selected;
+      groups.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gearGroup === group)));
+    };
+    refreshTypes('');
+    for (const [key,id] of gearFields) {
+      const field = $(id);
+      const value = params.get(key) || '';
+      if (field.tagName === 'INPUT' || [...field.options].some(o=>o.value === value)) field.value = value;
+    }
+    const correctRange = changed=>{
+      if (min.value && max.value && Number(min.value)>Number(max.value)) {
+        if (changed === max) min.value = max.value;
+        else max.value = min.value;
+      }
+    };
+    correctRange();
+    for (const field of [min,max]) field.addEventListener('change',()=>correctRange(field));
+    const rows = ()=>{
+      const query = $('query').value;
+      const terms = queryTerms(query);
+      const term = normalize(query);
+      const rarity = $('item-grade').value;
+      const series = $('gear-series').value;
+      const sort = $('gear-sort').value;
+      const from = Number(min.value || 0);
+      const to = Number(max.value || Infinity);
+      return searchableGear.filter(({group:category,item,lost,searchText})=>
+        (!group || group === category) && (!type.value || type.value === item[7]) && (!rarity || rarity === item[2]) &&
+        item[3]>=from && item[3]<=to && (!series || (series === 'lost') === lost) && terms.every(t=>searchText.includes(t)))
+        .sort((a,b)=>{
+          const [left,en,rank,level] = a.item;
+          const [right,otherEn,otherRank,otherLevel] = b.item;
+          const orderByLevel = otherLevel-level;
+          const orderByGrade = gradeRank.get(otherRank)-gradeRank.get(rank);
+          if (sort === 'level-desc' || sort === 'level-asc') return (sort === 'level-desc' ? orderByLevel : -orderByLevel) || orderByGrade;
+          if (sort === 'grade-desc' || sort === 'grade-asc') return (sort === 'grade-desc' ? orderByGrade : -orderByGrade) || orderByLevel;
+          if (sort === 'name') return byName.compare(left,right) || orderByLevel || orderByGrade;
+          return (term ? nameRank(term,a.key,left,en)-nameRank(term,b.key,right,otherEn) : 0) || orderByLevel || orderByGrade;
+        });
+    };
+    const draw = listPage('list',gearFields.map(([,id])=>id),rows,({key,item,typeName,lost,effect})=>{
+      const random = poolsById.has(item[9]);
+      const stats = item[8].filter(attr=>!random || attr[6] === '基础属性').map(([name,,,,value,unit,kind])=>`<span class="gear-stat${kind === '固有属性' ? ' inherent' : ''}">${esc(statName(name))} <b>${fmt(value)}${esc(unit)}</b></span>`);
+      if (random) stats.push(a(itemHref(key),'固有属性随机','gear-stat inherent'));
+      const detailHint = lost || effect ? `<span class="gear-flags">${lost ? '<span>失落装备</span>' : ''}${effect ? '<span>特殊效果</span>' : ''}</span>` : '';
+      return `<tr><td>${entity(key,item[0],itemHref(key),'shield')}${detailHint}</td><td>${grade(item[2])}</td><td>${esc(typeName)}</td><td class="num">${levelLabel(item[3])}</td><td class="gear-stat-cell"><div class="gear-stats">${stats.join('') || '—'}</div></td></tr>`;
+    },['装备','稀有度','类型','等级','基础与固有属性'],18,{
+      initialPage:Number(params.get('page')),
+      afterDraw(page,count) {
+        const state = new URLSearchParams();
+        if (group) state.set('part',group);
+        for (const [key,id] of gearFields) if ($(id).value.trim()) state.set(key,$(id).value.trim());
+        if (page > 1) state.set('page',page);
+        gearBack = '#items' + (state.size ? '?'+state : '');
+        if (location.hash !== gearBack) history.replaceState(history.state,'',gearBack);
+        $('gear-count').textContent = count ? `找到 ${fmt(count)} 件装备` : '没有符合条件的装备，可调整筛选或清空。';
+      },
+    });
+    groups.forEach(b=>b.addEventListener('click',()=>{
+      group = b.dataset.gearGroup;
+      refreshTypes(type.value);
+      draw();
+    }));
+  }
+
+  function materials() {
+    const rows = itemRows.filter(([,i])=>!i[5] && i[4] === 'MATERIAL');
+    const materialEffects = new Map();
+    for (const m of d.mods) {
+      for (const [id,,action] of m.uses) {
+        if (!materialEffects.has(id)) materialEffects.set(id,{action,names:new Set()});
+        materialEffects.get(id).names.add(statName(m.values[0]));
+      }
+    }
+    content.innerHTML = heading('装备与材料') + sectionTabs(itemTabs,'#items/materials') +
+      `<div class="filters">${field('query','搜索材料名称、编号或可洗词条')}${select('item-kind','全部用途',Object.entries(recipe))}${select('item-grade','全部稀有度',gradeOptions)}</div><div id="list" class="grid-wrap"></div>`;
     listPage('list',['query','item-kind','item-grade'],() => rows.filter(([key,i])=>{
-      const filter = materials ? materialActions.get(key) : i[6];
-      return matches($('query').value,key,i[0],i[1],slotName(i[6]),gearNames[i[7]]) &&
-        (!$('item-kind').value || filter === $('item-kind').value) && (!$('item-grade').value || i[2] === $('item-grade').value);
-    }),([key,i])=>`<tr><td>${entity(key,i[0],itemHref(key),materials?'gem':'shield')}</td><td>${grade(i[2])}</td>${materials ? `<td>${esc(recipe[materialActions.get(key)] || '其他')}</td>` : `<td>${esc(slotName(i[6]))}</td><td class="num">${fmt(i[3])}</td>`}</tr>`,headers);
+      const entry = materialEffects.get(key);
+      return matches($('query').value,key,i[0],i[1],recipe[entry?.action],...(entry?.names || [])) &&
+        (!$('item-kind').value || entry?.action === $('item-kind').value) && (!$('item-grade').value || i[2] === $('item-grade').value);
+    }),([key,i])=>`<tr><td>${entity(key,i[0],itemHref(key),'gem')}</td><td>${grade(i[2])}</td><td>${esc(recipe[materialEffects.get(key)?.action] || '其他')}</td></tr>`,['材料','稀有度','用途']);
   }
 
   function itemDetail(key,item) {
@@ -328,14 +480,15 @@
     const material = type === 'MATERIAL';
     const effects = d.mods.filter(m=>m.uses.some(([id])=>id===key));
     const more = d.boxes.filter(b=>b.loot.some(row=>row[4].includes(key))).map(b=>`<tr><td>${entity(b.id,b.name,boxHref(b.id))}</td><td>${esc(b.kind)}</td><td>${grade(b.grade)}</td></tr>`);
-    const attrs = stats.map(([stat,,,,value,unit,kind])=>`<tr><td>${esc(stat)}</td><td class="num number-accent">${fmt(value)}${esc(unit)}</td><td>${esc(kind)}</td></tr>`);
     const rolls = rangeRows(poolsById.get(pool) || []);
+    const attrs = stats.filter(attr=>!rolls.length || attr[6] === '基础属性')
+      .map(([stat,,,,value,unit,kind])=>`<tr><td>${esc(statName(stat))}</td><td class="num number-accent">${fmt(value)}${esc(unit)}</td><td>${esc(kind)}</td></tr>`);
     const effectRows = effects.map(m=>{
       const slots = [...new Set(m.uses.filter(([id])=>id===key).map(([,group])=>d.groups[group] || '通用'))];
       return `<tr><td>${esc(m.values[0])}</td><td>T${m.tier}</td><td class="num number-accent">${esc(displayRange(m.values))}</td><td>${slots.map(esc).join('、')}</td></tr>`;
     });
-    const statInfo = [grade(g),slot ? esc(slotName(slot)) : '',gearNames[weapon] || '',lv ? `等级 ${fmt(lv)}` : '',deleted ? '<span class="pill">旧物品</span>' : ''];
-    content.innerHTML = a(material?'#items/materials':'#items',material?'返回材料列表':'返回装备列表','back') +
+    const statInfo = [grade(g),slot ? esc(slotName(slot)) : '',gearNames[weapon] && gearNames[weapon] !== slotName(slot) ? gearNames[weapon] : '',lv ? `等级 ${fmt(lv)}` : '',deleted ? '<span class="pill">旧物品</span>' : ''];
+    content.innerHTML = a(material?'#items/materials':gearBack,material?'返回材料列表':'返回装备列表','back') +
       `<div class="box-head">${sprite(key,material?'gem':'shield','large')}<div><h1>${esc(name)}</h1><div class="meta-line">${statInfo.filter(Boolean).join('<span>·</span>')}${originalName(en)}</div></div></div>` +
       (description ? `<p class="effect-copy">${esc(description)}</p>` : '') +
       (attrs.length ? cardTable('装备属性',['属性','数值','类型'],attrs) : '') +
@@ -425,28 +578,56 @@
   const searchDialog = $('search-dialog');
   function updateSearch() {
     const q = $('global-search').value.trim();
+    const term = normalize(q);
     const results = [];
+    let allGear = '';
     if (q) {
-      for (const b of d.boxes.filter(b=>matches(q,b.name,b.en,b.id)).slice(0,6)) results.push([boxHref(b.id),b.name,'宝箱',b.id]);
-      for (const [key,item] of itemRows.filter(([key,i])=>!i[5] && !boxesById.has(key) && matches(q,key,i[0],i[1])).slice(0,8)) {
+      for (const b of d.boxes.filter(b=>matches(q,b.name,b.en,b.id))) results.push([boxHref(b.id),b.name,'宝箱',b.id,nameRank(term,b.id,b.name,b.en)]);
+      for (const [key,item] of itemRows.filter(([key,i])=>!i[5] && !boxesById.has(key) && matches(q,key,i[0],i[1]))) {
         const type = coinsById.has(key) ? d.grades[item[2]] : relicById.has(key) ? '圣物' : reliquaryById.has(key) ? '圣物匣' : types[item[4]] || '道具';
-        results.push([itemHref(key),item[0],type,key]);
+        const kind = isGear(key,item) ? `${d.grades[item[2]]} · ${item[3]} 级` : type;
+        results.push([itemHref(key),item[0],kind,key,nameRank(term,key,item[0],item[1])]);
       }
-      for (const m of d.mods.filter(m=>m.uses.length && matches(q,m.values[0],m.id)).slice(0,5)) results.push([`#items/ranges/${m.id}`,`${m.values[0]} · T${m.tier}`,'词条']);
+      const mods = new Map();
+      for (const m of d.mods.filter(m=>m.uses.length && matches(q,statName(m.values[0]),m.id))) if (!mods.has(m.id)) mods.set(m.id,m);
+      for (const m of mods.values()) {
+        const stat = statName(m.values[0]);
+        results.push([`#items/ranges/${m.id}`,stat,'词条',m.uses[0]?.[0],nameRank(term,m.id,stat,'')]);
+      }
+      const terms = queryTerms(q);
+      if (terms.length && searchableGear.some(row=>terms.every(t=>row.searchText.includes(t)))) {
+        allGear = `<a class="search-all-gear" href="${esc('#items?'+new URLSearchParams({q}))}">${icon('shield')}在装备图鉴中查看全部匹配</a>`;
+      }
     }
-    $('search-results').innerHTML = results.length ? results.map(([link,title,kind,key])=>`<a href="${esc(link)}">${sprite(key,'gem')}<strong>${esc(title)}</strong><span class="search-type">${esc(kind)}</span></a>`).join('') : `<div class="empty">${q ? '未找到结果。' : '输入宝箱、词条或道具名称。'}</div>`;
+    const links = results.sort((a,b)=>a[4]-b[4]).slice(0,10).map(([link,title,kind,key])=>`<a href="${esc(link)}">${sprite(key,'gem')}<strong>${esc(title)}</strong><span class="search-type">${esc(kind)}</span></a>`).join('');
+    $('search-results').innerHTML = links || allGear ? links + allGear : `<div class="empty">${q ? '未找到结果。' : '输入装备、宝箱、词条或道具名称。'}</div>`;
   }
   function openSearch() { searchDialog.showModal(); $('global-search').focus(); updateSearch(); }
   $('open-search').addEventListener('click',openSearch);
   $('global-search').addEventListener('input',updateSearch);
   $('search-results').addEventListener('click',e=>{ if(e.target.closest('a')) searchDialog.close(); });
+  searchDialog.addEventListener('keydown',event=>{
+    if (event.isComposing) return;
+    const links = [...$('search-results').querySelectorAll('a')];
+    if (!links.length) return;
+    const current = links.indexOf(document.activeElement);
+    if (event.key === 'Enter' && event.target === $('global-search')) {
+      event.preventDefault();
+      links[0].click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = event.key === 'ArrowDown' ? Math.min(current+1,links.length-1) : current-1;
+      (links[next] || $('global-search')).focus();
+    }
+  });
   document.addEventListener('keydown',event=>{
     if(event.key==='/'&&!searchDialog.open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')) { event.preventDefault(); openSearch(); }
     if(event.key==='Escape'&&$('sidebar').classList.contains('open')) showNav(false);
   });
 
   function route() {
-    const [section,key,extra] = location.hash.slice(1).split('/');
+    const [path,query] = location.hash.slice(1).split('?');
+    const [section,key,extra] = path.split('/');
     if (section === 'affixes') { location.replace('#items/ranges' + (/^\d+$/.test(key) ? '/' + key : '')); return; }
     const page = Object.hasOwn(names,section) ? section : 'home';
     document.querySelectorAll('[data-nav]').forEach(a=>{
@@ -455,7 +636,11 @@
     $('crumb').textContent = names[page];
     showNav(false);
     switch (page) {
-      case 'boxes': if (boxesById.has(key)) boxDetail(boxesById.get(key),extra); else boxes(); break;
+      case 'boxes':
+        if (key === 'rifts') rifts();
+        else if (boxesById.has(key)) boxDetail(boxesById.get(key),extra);
+        else boxes();
+        break;
       case 'guild':
         if (key === 'coins') coinOffering(extra);
         else guild(key,extra);
@@ -464,7 +649,8 @@
         if (key === 'ranges') affixes(/^\d+$/.test(extra) ? extra : '');
         else if (coinsById.has(key)) { location.replace(itemHref(key)); return; }
         else if (Object.hasOwn(d.items,key)) itemDetail(key,d.items[key]);
-        else items(key === 'materials');
+        else if (key === 'materials') materials();
+        else gearPage(new URLSearchParams(query));
         break;
       case 'relics':
         if (key === 'offer' || key === 'drops') relicAcquisition(key === 'offer',extra);
