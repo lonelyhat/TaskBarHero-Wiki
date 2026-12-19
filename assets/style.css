@@ -138,9 +138,9 @@ input[type="checkbox"] { accent-color: var(--gold); }
 .UNCOMMON { --rarity: #8ba86a; }
 .RARE { --rarity: #73a8cd; }
 .LEGENDARY { --rarity: #dcac68; }
-.IMMORTAL { --rarity: #c59ade; }
-.ARCANA { --rarity: #dc82b5; }
-.BEYOND { --rarity: #eb897f; }
+.IMMORTAL { --rarity: #eb897f; }
+.ARCANA { --rarity: #c59ade; }
+.BEYOND { --rarity: #dc82b5; }
 .CELESTIAL { --rarity: #78cac9; }
 .DIVINE { --rarity: #f3cf7f; }
 .COSMIC { --rarity: #be9df9; }
