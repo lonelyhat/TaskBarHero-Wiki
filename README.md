@@ -2,10 +2,6 @@
 
 Task Bar Hero v1.4.0 中文静态图鉴。直接打开 `dist/index.html`，或将 `dist/` 内的文件放到静态站点根目录。所有脚本、数据和图片随站点提供，无需数据库或外部 API。
 
-## GitHub Pages
-
-使用 `TaskBarHero_GitHubPages.zip` 时，解压根目录里的 `index.html`、`assets/` 和 `.nojekyll` 到 GitHub 仓库根目录。进入仓库 **Settings → Pages → Deploy from a branch**，选择 `main` 和 `/(root)`。GitHub 会给出 `https://账号.github.io/仓库/` 地址。静态站也可以放到站点子目录中，所有本站资源都使用相对路径。
-
 ## 图鉴内容
 
 - 公会提供三档祭坛战利品、七种公会纪念币的逐件供奉出率、三种公会灵魂石的开箱率，以及 15 级公会的升级经验。
