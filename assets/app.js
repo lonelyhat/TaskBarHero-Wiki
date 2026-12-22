@@ -170,6 +170,12 @@
   }
 
   function rifts() {
+    const {stageCount, shiningPercent, radiantPercent, ticketCooldowns} = d.rifts;
+    const shiningRate = probability(shiningPercent);
+    const radiantRate = probability(radiantPercent);
+    const combinedRate = probability(shiningPercent * radiantPercent / 100);
+    const ticketRows = Object.entries(ticketCooldowns).map(([id, seconds]) =>
+      `<tr><td>${entity(id,label(id),itemHref(id),'gem')}</td><td class="num number-accent">${esc(timeIn(seconds / 3600,'小时'))}</td></tr>`);
     const tiers = [
       [40,['噩梦 1-1 至 3-4（Lv33–49）'],'噩梦 1–20'],
       [50,['噩梦 3-5 至 3-9（Lv50–52）','地狱 1-1 至 2-4（Lv53–64）'],'—'],
@@ -179,20 +185,21 @@
     ];
     const rows = tiers.map(([level,stages,plague])=>
       `<tr><td class="num number-accent">${level} 级</td><td class="wrap">${stages.map(esc).join('<br>')}</td><td class="wrap">${esc(plague)}</td></tr>`);
-    content.innerHTML = heading('闪耀与璀璨裂隙','v1.4.0 的裂隙开启条件、概率与关卡对照。') + sectionTabs(boxTabs,'#boxes/rifts') + `
+    content.innerHTML = heading('闪耀与璀璨裂隙',`v${d.version} 的裂隙开启概率、关卡与入场券掉落冷却。`) + sectionTabs(boxTabs,'#boxes/rifts') + `
       <section class="rift-rules" aria-labelledby="rift-probabilities">
         <h2 id="rift-probabilities">裂隙开启概率</h2>
-        ${summary([['首领变为闪耀首领','1%'],['封印宝箱开启璀璨裂隙','2.1%'],['一次首领挑战的两步合计','0.021%']])}
-        <p>噩梦及以上的普通关卡和瘟疫之地共有 141 张图符合条件，每次符合条件的首领登场时都有 1% 几率变为闪耀首领。击败闪耀首领且传送门有空位，才会开启对应等级的闪耀裂隙。</p>
-        <p>在任一档闪耀裂隙内击破封印宝箱，均有 2.1% 几率开启同级璀璨裂隙。以每次符合条件的首领挑战计算，1% × 2.1% = 0.021%，前提是有传送门空位，并在开启闪耀裂隙后击破封印宝箱。</p>
+        ${summary([['首领变为闪耀首领',shiningRate],['封印宝箱开启璀璨裂隙',radiantRate],['一次首领挑战的两步合计',combinedRate]])}
+        <p>噩梦及以上的普通关卡和瘟疫之地共有 ${fmt(stageCount)} 张图符合条件，每次符合条件的首领登场时都有 ${shiningRate} 几率变为闪耀首领。击败闪耀首领且传送门有空位，才会开启对应等级的闪耀裂隙。</p>
+        <p>在任一档闪耀裂隙内击破封印宝箱，均有 ${radiantRate} 几率开启同级璀璨裂隙。以每次符合条件的首领挑战计算，${shiningRate} × ${radiantRate} = ${combinedRate}，前提是有传送门空位，并在开启闪耀裂隙后击破封印宝箱。</p>
       </section>
       ${cardTable('各档裂隙对应关卡',['裂隙等级','普通关卡','瘟疫之地'],rows)}
+      ${cardTable('闪耀裂隙入场券',['材料','掉落冷却'],ticketRows)}
       <section class="section" aria-labelledby="rift-farming">
         <div class="heading"><h2 id="rift-farming">刷 90 级裂隙</h2></div>
         <p class="short-note">可刷折磨 2-9「法老陵墓」、3-1「雪原前哨」、3-9「深渊之核」或折磨瘟疫之地。选你打得最快的关卡，每小时能挑战更多次首领。折磨瘟疫之地还能顺带刷圣物。</p>
         <div class="box-grid featured">${riftRewards.map(([id,source])=>boxCard(boxesById.get(id),source)).join('')}</div>
       </section>
-      <p class="rift-references">数值来自 v1.4.0 客户端 StageInfoData.csv。${a('https://store.steampowered.com/news/app/3678970/view/272068436871348241','Steam 更新公告','heading-action')}${a('https://flex.shunshu-labo.org/en/tbh/rift/','Flex Games Wiki 关卡与概率对照','heading-action')}</p>`;
+      <p class="rift-references">数值来自 v${esc(d.version)} 客户端的关卡表与物品表。${a('https://store.steampowered.com/news/app/3678970/view/272068436871349407','Steam 1.4.1 热修公告','heading-action')}</p>`;
   }
 
   function eligible(box, settings) {
@@ -480,7 +487,12 @@
     const material = type === 'MATERIAL';
     const effects = d.mods.filter(m=>m.uses.some(([id])=>id===key));
     const more = d.boxes.filter(b=>b.loot.some(row=>row[4].includes(key))).map(b=>`<tr><td>${entity(b.id,b.name,boxHref(b.id))}</td><td>${esc(b.kind)}</td><td>${grade(b.grade)}</td></tr>`);
-    const rolls = rangeRows(poolsById.get(pool) || []);
+    const rolls = d.pools.filter(entry=>entry.id === pool).map(({values,weight})=>
+      `<tr><td>${esc(statName(values[0]))}</td><td class="num number-accent">${esc(displayRange(values))}</td><td class="num">${fmt(weight)}</td></tr>`);
+    const preset = d.lostEquipment.presets[d.lostEquipment.itemPresets[key]];
+    const presetRows = preset?.map(([method,index,odds])=>
+      `<tr><td>${esc(recipe[method])}</td><td class="num">${fmt(index)}</td><td class="wrap">${Object.entries(odds).map(([rank,rate])=>`${grade(rank)} ${esc(probability(rate))}`).join(' · ')}</td></tr>`);
+    const ticketCooldown = d.rifts.ticketCooldowns[key];
     const attrs = stats.filter(attr=>!rolls.length || attr[6] === '基础属性')
       .map(([stat,,,,value,unit,kind])=>`<tr><td>${esc(statName(stat))}</td><td class="num number-accent">${fmt(value)}${esc(unit)}</td><td>${esc(kind)}</td></tr>`);
     const effectRows = effects.map(m=>{
@@ -492,7 +504,10 @@
       `<div class="box-head">${sprite(key,material?'gem':'shield','large')}<div><h1>${esc(name)}</h1><div class="meta-line">${statInfo.filter(Boolean).join('<span>·</span>')}${originalName(en)}</div></div></div>` +
       (description ? `<p class="effect-copy">${esc(description)}</p>` : '') +
       (attrs.length ? cardTable('装备属性',['属性','数值','类型'],attrs) : '') +
-      (rolls.length ? cardTable('固有属性随机范围',['属性','最低–最高'],rolls) : '') +
+      (ticketCooldown ? `<p class="short-note">掉落冷却 ${esc(timeIn(ticketCooldown / 3600,'小时'))}</p>` : '') +
+      (rolls.length ? cardTable('固有属性随机范围',['属性','最低–最高','抽取权重'],rolls) : '') +
+      (presetRows ? cardTable('掉落预装词条',['类型','槽位','抽取品质与概率'],presetRows) +
+        `<p class="short-note">预装概率适用于热修后新获得的失落装备。部分失落装备的固有属性数值偏高，官方已列为已知问题。${a('https://steamcommunity.com/app/3678970/announcements/','Steam 官方公告','heading-action')}</p>` : '') +
       (d.unique[unique] ? `<section class="section"><div class="heading"><h2>特殊效果</h2></div><p class="effect-copy">${esc(d.unique[unique])}</p></section>` : '') +
       (effectRows.length ? cardTable('这件材料能洗出的词条',['属性','等级','最低–最高','装备部位'],effectRows) : '') +
       (offeringById.has(key) ? `<div class="actions">${button('#relics/offer/'+key,'查看供奉出率','gem',true)}${button('#relics/drops/'+key,'查看掉率','chest')}</div>` : '') +
