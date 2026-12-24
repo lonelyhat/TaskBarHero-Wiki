@@ -74,6 +74,13 @@ kbd { font: inherit; font-size: .78rem; color: var(--quiet); padding: 1px 6px; b
 .hero p { font-size: .95rem; color: #dfcbb2; }
 .hero-inventory { display: grid; grid-template-columns: repeat(4,auto); gap: 6px; border: 1px solid #8d6846; background: #181410; padding: 8px; box-shadow: var(--step-shadow); }
 .hero-inventory .entity-icon { --is: 49px; }
+.latest-patch { margin-top: 13px; padding: 14px clamp(12px,2.5vw,22px); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--step-shadow); }
+.latest-patch .heading { flex-wrap: wrap; align-items: baseline; margin-bottom: 9px; }
+.latest-patch .heading p { font-size: .82rem; }
+.latest-patch ul { margin: 0; padding-left: 1.2em; }
+.latest-patch li { color: var(--soft); padding-block: 3px; }
+.latest-patch li strong { margin-right: .65em; color: #efd7ae; }
+.latest-patch li strong a { font-size: inherit; }
 .archive-grid,.box-grid { display: grid; gap: 10px; }
 .archive-grid { grid-template-columns: repeat(4,minmax(0,1fr)); margin: 13px 0 24px; }
 .archive-card { display: flex; align-items: center; gap: 9px; min-height: 83px; padding: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--step-shadow); }

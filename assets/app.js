@@ -143,7 +143,14 @@
       ['#relics','圣物与圣物匣','圣物属性、共鸣和供奉出率','710001','gem'],
       ['#boxes','宝箱掉落','去哪刷、多久掉一次、每件物品的开箱率','960111','chest'],
     ];
-    content.innerHTML = `<section class="hero"><div class="hero-content"><div class="game-label">Task Bar Hero v${esc(d.version)}</div><h1>塔斯克巴英雄图鉴</h1><p>查宝箱掉率、装备词条和魔方供奉。</p></div><div class="hero-inventory" aria-hidden="true">${['310017','160205','710001','193001','790001','920011','110001','191101'].map(key=>sprite(key,'gem','large')).join('')}</div></section>
+    content.innerHTML = `<section class="hero"><div class="hero-content"><div class="game-label">当前游戏版本 v${esc(d.version)} · Steam Build ${esc(d.build)}</div><h1>塔斯克巴英雄图鉴</h1><p>查宝箱掉率、装备词条和魔方供奉。</p></div><div class="hero-inventory" aria-hidden="true">${['310017','160205','710001','193001','790001','920011','110001','191101'].map(key=>sprite(key,'gem','large')).join('')}</div></section>
+      <section class="latest-patch" aria-labelledby="latest-patch">
+        <div class="heading">
+          <div><h2 id="latest-patch">最新更新日志</h2><p>v${esc(d.version)} · <time datetime="${esc(d.latestPatch.released)}">${esc(d.latestPatch.released)}</time></p></div>
+          ${a(d.latestPatch.source,'Steam 官方公告','heading-action')}
+        </div>
+        <ul>${d.latestPatch.notes.map(({label,href,text})=>`<li><strong>${href ? a(href,label,'heading-action') : esc(label)}</strong><span>${esc(text)}</span></li>`).join('')}</ul>
+      </section>
       <div class="archive-grid">${sections.map(([url,title,desc,key,iconName])=>`<a class="archive-card" href="${url}">${sprite(key,iconName,'large')}<span><strong>${title}</strong><small>${desc}</small></span></a>`).join('')}</div>
       <section aria-labelledby="featured"><div class="heading"><h2 id="featured">常查宝箱</h2><div class="featured-links">${a('#boxes','全部宝箱','heading-action')}${a('#boxes/rifts','裂隙关卡与概率','heading-action')}</div></div><div class="box-grid featured">${featured.map(([id,source])=>boxCard(boxesById.get(id),source)).join('')}</div></section>
       <p class="home-disclaimer">本站为玩家整理的非官方资料，仅供学习与交流。游戏内容及素材归原权利人所有。</p>`;
@@ -507,7 +514,7 @@
       (ticketCooldown ? `<p class="short-note">掉落冷却 ${esc(timeIn(ticketCooldown / 3600,'小时'))}</p>` : '') +
       (rolls.length ? cardTable('固有属性随机范围',['属性','最低–最高','抽取权重'],rolls) : '') +
       (presetRows ? cardTable('掉落预装词条',['类型','槽位','抽取品质与概率'],presetRows) +
-        `<p class="short-note">预装概率适用于热修后新获得的失落装备。部分失落装备的固有属性数值偏高，官方已列为已知问题。${a('https://steamcommunity.com/app/3678970/announcements/','Steam 官方公告','heading-action')}</p>` : '') +
+        `<p class="short-note">预装概率适用于 v1.4.1 热修后新获得的失落装备。</p>` : '') +
       (d.unique[unique] ? `<section class="section"><div class="heading"><h2>特殊效果</h2></div><p class="effect-copy">${esc(d.unique[unique])}</p></section>` : '') +
       (effectRows.length ? cardTable('这件材料能洗出的词条',['属性','等级','最低–最高','装备部位'],effectRows) : '') +
       (offeringById.has(key) ? `<div class="actions">${button('#relics/offer/'+key,'查看供奉出率','gem',true)}${button('#relics/drops/'+key,'查看掉率','chest')}</div>` : '') +
