@@ -50,6 +50,13 @@ kbd { font: inherit; font-size: .78rem; color: var(--quiet); padding: 1px 6px; b
 .topbar { min-height: 61px; padding: 9px clamp(18px,3vw,43px); display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--line); background: #1e1b16; }
 .breadcrumbs { display: flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--quiet); }
 .breadcrumbs strong { color: var(--text); font-weight: 650; }
+.topbar-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.language-switcher { display: flex; flex: none; gap: 3px; }
+.language-switcher a { display: grid; place-items: center; width: 34px; height: 36px; border: 1px solid var(--line); background: var(--panel); }
+.language-switcher img { display: block; width: 24px; height: 16px; object-fit: cover; }
+.language-switcher a:hover,.language-switcher a[aria-current] { border-color: #c88f51; background: #503026; }
+html[lang=ja] { font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; }
+html[lang=ko] { font-family: "Segoe UI", "Malgun Gothic", sans-serif; }
 .search-trigger,.icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 37px; border: 1px solid #68553e; background: #2c251b; box-shadow: var(--step-shadow); color: var(--soft); }
 .search-trigger { min-width: 228px; justify-content: start; padding: 5px 9px; font-size: .83rem; }
 .search-trigger kbd { margin-left: auto; }
@@ -278,6 +285,11 @@ dialog::backdrop { background: #0a0806cc; }
   .coin-context { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 540px) {
+  .topbar .breadcrumbs { display: none; }
+  .topbar-actions { gap: 7px; }
+  .topbar-actions .search-trigger { min-width: 37px; justify-content: center; padding: 5px; }
+  .topbar-actions .search-trigger [data-ui],.topbar-actions .search-trigger kbd { display: none; }
+  .language-switcher a { width: 32px; }
   .fun-comparison .table-wrap :is(th,td) { padding-inline: 5px; font-size: .79rem; white-space: normal; }
   .hero { min-height: 150px; padding: 13px; gap: 8px; }
   .hero h1 { font-size: 1.75rem; }
