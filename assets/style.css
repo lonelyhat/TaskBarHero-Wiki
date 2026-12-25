@@ -130,6 +130,8 @@ input[type="checkbox"] { accent-color: var(--gold); }
 .table-wrap tbody tr:hover { background: #33291e; }
 .table-wrap tbody tr:last-child td { border-bottom: 0; }
 .table-wrap .wrap,.table-wrap .slot-cell { white-space: normal; }
+.fun-comparison .heading { flex-wrap: wrap; }
+.fun-comparison .table-wrap :is(th,td) { padding-inline: clamp(5px,2vw,12px); }
 .table-wrap .slot-cell { min-width: 82px; }
 .table-wrap .material-cell { min-width: 180px; }
 .table-wrap .resonance-effect { width: 68%; min-width: 175px; }
@@ -276,6 +278,7 @@ dialog::backdrop { background: #0a0806cc; }
   .coin-context { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 540px) {
+  .fun-comparison .table-wrap :is(th,td) { padding-inline: 5px; font-size: .79rem; white-space: normal; }
   .hero { min-height: 150px; padding: 13px; gap: 8px; }
   .hero h1 { font-size: 1.75rem; }
   .hero p { font-size: .8rem; }

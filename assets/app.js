@@ -28,7 +28,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = (n) => n == null ? '—' : n.toLocaleString('zh-CN', {maximumFractionDigits: 4});
   const probability = (n) => n === 0 ? '0%' : n < 0.00000001 ? '<0.00000001%' : n.toLocaleString('zh-CN',{maximumFractionDigits:n < 0.01 ? 8 : 4}) + '%';
-  const names = {home:'总览',guild:'公会',items:'装备与材料',relics:'圣物与圣物匣',boxes:'宝箱掉落'};
+  const names = {home:'总览',guild:'公会',items:'装备与材料',relics:'圣物与圣物匣',boxes:'宝箱掉落',fun:'趣味数据'};
   const parts = {MAINWEAPON:'主武器',WEAPON:'主武器',SUBWEAPON:'副武器',HELMET:'头盔',ARMOR:'盔甲',GLOVES:'手套',BOOTS:'鞋子',AMULET:'护符',RING:'戒指',EARRING:'耳环',EARING:'耳环',BRACER:'护腕'};
   const types = {GEAR:'装备',MATERIAL:'材料'};
   const recipe = {DECORATION:'装饰',ENGRAVING:'雕刻',INSCRIPTION:'铭文'};
@@ -209,8 +209,14 @@
       <p class="rift-references">数值来自 v${esc(d.version)} 客户端的关卡表与物品表。${a('https://store.steampowered.com/news/app/3678970/view/272068436871349407','Steam 1.4.1 热修公告','heading-action')}</p>`;
   }
 
-  function eligible(box, settings) {
-    return box.loot.filter(row => (row[2] === '0' || settings.has(row[2])) && (!row[3] || settings.has(row[3])) && row[1] > 0);
+  function boxItemOdds(box, settings) {
+    const rows = box.loot.filter(row => (row[2] === '0' || settings.has(row[2])) && (!row[3] || settings.has(row[3])) && row[1] > 0);
+    const total = rows.reduce((sum,row)=>sum + row[1],0);
+    const weights = new Map();
+    for (const [,weight,,,keys] of rows) {
+      for (const key of keys) weights.set(key,(weights.get(key) || 0) + weight / keys.length);
+    }
+    return new Map([...weights].map(([key,weight])=>[key,weight * 100 / total]));
   }
 
   function boxDetail(box, activeCondition) {
@@ -228,17 +234,51 @@
     const probabilityCell = (p) => `<td class="num number-accent">${esc(probability(p))}<span class="bar" aria-hidden="true"><i style="width:${Math.min(100,p).toFixed(4)}%"></i></span></td>`;
     const lootRows = () => {
       const flags = new Set([...content.querySelectorAll('[data-condition]:checked')].map(x => x.dataset.condition));
-      const rows = eligible(box,flags);
-      const summed = rows.reduce((sum,row) => sum + row[1],0);
       const query = $('reward-query').value;
-      const matchItem = key => matches(query,key,label(key),d.items[key]?.[1]);
-      const totals = new Map();
-      for (const row of rows) for (const key of row[4]) totals.set(key,(totals.get(key) || 0) + row[1] / row[4].length);
-      return [...totals].filter(([key])=>matchItem(key)).sort((a,b)=>b[1]-a[1]).map(([key,value])=>[key,value*100/summed]);
+      return [...boxItemOdds(box,flags)]
+        .filter(([key])=>matches(query,key,label(key),d.items[key]?.[1]))
+        .sort((a,b)=>b[1]-a[1]);
     };
     const updateLoot = listPage('loot-table',['reward-query'],lootRows,([key,rate])=>
       `<tr><td>${entity(key,label(key),itemHref(key),'shield')}</td><td>${grade(d.items[key]?.[2])}</td>${probabilityCell(rate)}</tr>`,['物品','稀有度','开箱获得率']);
     content.querySelectorAll('[data-condition]').forEach(el => el.addEventListener('change',updateLoot));
+  }
+
+  function funData() {
+    const boxes = [
+      ['920901','90 级关卡首领箱','190004'],
+      ['925220','折磨瘟疫之地 · 强度 20 关卡箱','190104'],
+      ['910901','90 级普通怪物箱'],
+    ];
+    const stones = [['193001','守望'],['193002','余烬'],['193003','毁灭']];
+    const ratio = (chance, baseline) => baseline
+      ? (chance / baseline).toLocaleString('zh-CN',{maximumSignificantDigits:4}) + ' 倍'
+      : '—';
+    const comparisons = boxes.map(([id,title,excluded])=>{
+      const odds = boxItemOdds(boxesById.get(id),new Set(['G']));
+      const rates = {CELESTIAL:0,DIVINE:0};
+      let divineGear = 0;
+      for (const [key,chance] of odds) {
+        const rarity = d.items[key][2];
+        if (key === excluded || !Object.hasOwn(rates,rarity)) continue;
+        rates[rarity] += chance;
+        if (rarity === 'DIVINE' && d.items[key][4] === 'GEAR') divineGear += chance;
+      }
+      const rows = stones.map(([key,name])=>{
+        const chance = odds.get(key) || 0;
+        return `<tr><td>${esc(name)}</td>${rateCell(chance)}<td class="num">${esc(ratio(chance,rates.CELESTIAL))}</td><td class="num">${esc(ratio(chance,rates.DIVINE))}</td></tr>`;
+      });
+      const gearNote = divineGear
+        ? `<p class="short-note">仅看神圣装备时，合计开箱率为 ${esc(probability(divineGear))}，毁灭灵魂石约为它的 ${esc(ratio(odds.get('193003') || 0,divineGear))}。</p>`
+        : '';
+      return `<section class="section fun-comparison" aria-labelledby="fun-${esc(id)}">
+        <div class="heading"><div><h2 id="fun-${esc(id)}">${esc(title)}</h2><p>天界合计 <strong>${esc(probability(rates.CELESTIAL))}</strong> · 神圣合计 <strong>${esc(probability(rates.DIVINE))}</strong></p></div>${a(boxHref(id)+'/G','查看宝箱','heading-action')}</div>
+        <div class="grid-wrap">${htmlTable(['灵魂石','开箱率','天界倍数','神圣倍数'],rows)}</div>${gearNote}
+      </section>`;
+    });
+    content.innerHTML = heading('趣味数据','公会灵魂石和天界、神圣道具的单箱出率对比。') + `
+      <p class="short-note">按加入公会、未计入额外职业的条件计算。天界合计中，90 级关卡首领箱排除「灵魂石 - 折磨」，折磨瘟疫之地强度 20 关卡箱排除「被污染的灵魂石 - 折磨」，其余装备和材料照常计入。计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱该品质的合计出率，合计为 0 时显示「—」。</p>
+      ${comparisons.join('')}`;
   }
 
   const itemTabs = [['#items','装备'],['#items/materials','材料'],['#items/ranges','词条范围']];
@@ -679,6 +719,7 @@
         else if (relicById.has(key) || reliquaryById.has(key)) relicDetail(key);
         else relicCatalog(key === 'reliquaries');
         break;
+      case 'fun': funData(); break;
       default: home();
     }
     window.scrollTo({top:0,behavior:'instant'});
