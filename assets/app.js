@@ -246,6 +246,42 @@
     content.querySelectorAll('[data-condition]').forEach(el => el.addEventListener('change',updateLoot));
   }
 
+  // Client CraftingRecipe 6004010 and 6007010 both consume eight stones.
+  const guildStoneUpgradeCost = 8;
+
+  function guildStoneExpectation() {
+    const eligibleGrades = new Set(['CELESTIAL','DIVINE','COSMIC']);
+    const plans = [
+      ['193001',guildStoneUpgradeCost,uiText("直接使用")],
+      ['193002',1,uiText("合成后使用")],
+    ].map(([stone,uses,action])=>{
+      const altar = d.guild.altars.find(entry=>entry.stone === stone);
+      const rate = altar.loot.reduce((sum,[item,chance])=>eligibleGrades.has(d.items[item]?.[2]) ? sum+chance : sum,0);
+      const rolls = uses * (altar.base + altar.owner);
+      const p = rate / 100;
+      return {altar,uses,action,rate,rolls,expected:rolls*p,atLeastOne:100*(1-(1-p)**rolls)};
+    });
+    const [direct,upgrade] = plans;
+    const relativeChange = direct.expected > 0
+      ? (upgrade.expected / direct.expected - 1).toLocaleString(lang,{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'})
+      : '';
+    const rows = plans.map(({altar,uses,action,rate,rolls,expected,atLeastOne})=>`
+      <tr><td><strong>${esc(action)}</strong><div>${a('#guild/altar/'+altar.tier,uses+' × '+label(altar.stone))}</div></td>
+      <td class="num">${fmt(rolls)}</td>${rateCell(rate)}
+      <td class="num number-accent">${esc(expected.toLocaleString(lang,{maximumFractionDigits:6}))}</td>
+      ${rateCell(atLeastOne)}</tr>`);
+    const headers = [uiText("用法"),uiText("奖励份数"),uiText("每份出率"),uiText("期望件数"),uiText("至少出 1 件")];
+    const rarity = [...eligibleGrades].map(key=>d.grades[key]);
+    return `<section class="section fun-comparison" aria-labelledby="guild-stone-expectation">
+      <div class="heading"><h2 id="guild-stone-expectation">${uiText("公会灵魂石使用期望")}</h2></div>
+      <p class="short-note">${esc(uiText("以 {0} 颗{1}为成本，比较直接使用与合成 1 颗{2}后使用。",guildStoneUpgradeCost,label(direct.altar.stone),label(upgrade.altar.stone)))}</p>
+      ${relativeChange ? `<p>${esc(uiText("与直接使用相比，合成后使用的期望变化为 {0}。",relativeChange))}</p>` : ''}
+      <div class="grid-wrap">${htmlTable(headers,rows)}</div>
+      <p class="short-note">${esc(uiText("只计召唤者拿到的基础奖励与召唤者额外奖励中，稀有度为{0}、{1}或{2}的直接掉落。对应稀有度的{3}本身计入，其后续供奉奖励不计。",...rarity,label('160208')))}</p>
+      <p class="short-note">${esc(uiText("期望件数 = 奖励份数 × 每份出率。按各份独立抽取，至少出 1 件的概率等于 1 减去全部落空的概率。"))}</p>
+    </section>`;
+  }
+
   function funData() {
     const boxes = [
       ['920901',boxesById.get('920901').name],
@@ -254,7 +290,7 @@
       ['910901',boxesById.get('910901').name],
     ];
     const excluded = new Set(['190004','190104','191004','191204','191304']);
-    const stones = [['193001',uiText("守望")],['193002',uiText("余烬")],['193003',uiText("毁灭")]];
+    const stones = ['193001','193002','193003'];
     const comparisons = boxes.map(([id,title])=>{
       const odds = boxItemOdds(boxesById.get(id),new Set(['G']));
       let celestial = 0;
@@ -264,19 +300,19 @@
           celestial += chance;
         }
       }
-      const rows = stones.map(([key,name])=>{
+      const rows = stones.map(key=>{
         const chance = odds.get(key) || 0;
         const multiple = celestial
           ? (chance / celestial).toLocaleString(lang,{maximumSignificantDigits:4}) + uiText(" 倍")
           : '—';
-        return `<tr><td>${esc(name)}</td>${rateCell(chance)}<td class="num">${esc(multiple)}</td></tr>`;
+        return `<tr><td>${esc(label(key))}</td>${rateCell(chance)}<td class="num">${esc(multiple)}</td></tr>`;
       });
       return `<section class="section fun-comparison" aria-labelledby="fun-${esc(id)}">
         <div class="heading"><div><h2 id="fun-${esc(id)}">${esc(title)}</h2><p>${uiText("天界合计")} <strong>${esc(probability(celestial))}</strong></p></div>${a(boxHref(id)+'/G',uiText("查看宝箱"),'heading-action')}</div>
         <div class="grid-wrap">${htmlTable([uiText("公会灵魂石"),uiText("开箱率"),uiText("相当天界合计")],rows)}</div>
       </section>`;
     });
-    content.innerHTML = heading(uiText("趣味数据"),uiText("公会灵魂石和天界道具的单箱出率对比。")) + `
+    content.innerHTML = heading(uiText("趣味数据"),uiText("公会灵魂石的使用收益与宝箱掉率对比。")) + guildStoneExpectation() + `
       <p class="short-note">${uiText("按加入公会、未计入额外职业的条件，将天界饰品、武器、防具和材料的开箱率合计。排除折磨难度的灵魂石、被污染的灵魂石、空灵魂石、丰饶灵魂石和镀金灵魂石，计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱的天界合计。天界合计为 0 时显示「—」。")}</p>
       ${comparisons.join('')}`;
   }
@@ -327,7 +363,7 @@
       $('stone-choice').value = Object.hasOwn(d.guild.stones,stone) ? stone : stoneOptions[0][0];
       $('stone-recipe').innerHTML = stoneOptions.slice(0,2).map(([from],i)=>{
         const [to] = stoneOptions[i+1];
-        return `<div><span>8 ×</span>${entity(from,label(from),itemHref(from),'gem',true)}<span aria-label="${esc(uiText("合成"))}">→ 1 ×</span>${entity(to,label(to),itemHref(to),'gem',true)}</div>`;
+        return `<div><span>${guildStoneUpgradeCost} ×</span>${entity(from,label(from),itemHref(from),'gem',true)}<span aria-label="${esc(uiText("合成"))}">→ 1 ×</span>${entity(to,label(to),itemHref(to),'gem',true)}</div>`;
       }).join('');
       listPage('guild-list',['stone-choice'],()=>d.guild.stones[$('stone-choice').value || stoneOptions[0][0]],entry=>dropRow(entry,'G'),dropHeaders);
       return;
