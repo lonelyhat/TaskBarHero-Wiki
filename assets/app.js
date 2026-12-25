@@ -246,38 +246,36 @@
 
   function funData() {
     const boxes = [
-      ['920901','90 级关卡首领箱','190004'],
-      ['925220','折磨瘟疫之地 · 强度 20 关卡箱','190104'],
+      ['920901','90 级关卡首领箱'],
+      ['925220','折磨瘟疫之地 · 强度 20 关卡箱'],
+      ['915216','折磨瘟疫之地 · 强度 16–20 普通箱'],
       ['910901','90 级普通怪物箱'],
     ];
+    const excluded = new Set(['190004','190104','191004','191204','191304']);
     const stones = [['193001','守望'],['193002','余烬'],['193003','毁灭']];
-    const ratio = (chance, baseline) => baseline
-      ? (chance / baseline).toLocaleString('zh-CN',{maximumSignificantDigits:4}) + ' 倍'
-      : '—';
-    const comparisons = boxes.map(([id,title,excluded])=>{
+    const comparisons = boxes.map(([id,title])=>{
       const odds = boxItemOdds(boxesById.get(id),new Set(['G']));
-      const rates = {CELESTIAL:0,DIVINE:0};
-      let divineGear = 0;
+      let celestial = 0;
       for (const [key,chance] of odds) {
-        const rarity = d.items[key][2];
-        if (key === excluded || !Object.hasOwn(rates,rarity)) continue;
-        rates[rarity] += chance;
-        if (rarity === 'DIVINE' && d.items[key][4] === 'GEAR') divineGear += chance;
+        const item = d.items[key];
+        if (item[2] === 'CELESTIAL' && (item[4] === 'GEAR' || item[4] === 'MATERIAL') && !excluded.has(key)) {
+          celestial += chance;
+        }
       }
       const rows = stones.map(([key,name])=>{
         const chance = odds.get(key) || 0;
-        return `<tr><td>${esc(name)}</td>${rateCell(chance)}<td class="num">${esc(ratio(chance,rates.CELESTIAL))}</td><td class="num">${esc(ratio(chance,rates.DIVINE))}</td></tr>`;
+        const multiple = celestial
+          ? (chance / celestial).toLocaleString('zh-CN',{maximumSignificantDigits:4}) + ' 倍'
+          : '—';
+        return `<tr><td>${esc(name)}</td>${rateCell(chance)}<td class="num">${esc(multiple)}</td></tr>`;
       });
-      const gearNote = divineGear
-        ? `<p class="short-note">仅看神圣装备时，合计开箱率为 ${esc(probability(divineGear))}，毁灭灵魂石约为它的 ${esc(ratio(odds.get('193003') || 0,divineGear))}。</p>`
-        : '';
       return `<section class="section fun-comparison" aria-labelledby="fun-${esc(id)}">
-        <div class="heading"><div><h2 id="fun-${esc(id)}">${esc(title)}</h2><p>天界合计 <strong>${esc(probability(rates.CELESTIAL))}</strong> · 神圣合计 <strong>${esc(probability(rates.DIVINE))}</strong></p></div>${a(boxHref(id)+'/G','查看宝箱','heading-action')}</div>
-        <div class="grid-wrap">${htmlTable(['灵魂石','开箱率','天界倍数','神圣倍数'],rows)}</div>${gearNote}
+        <div class="heading"><div><h2 id="fun-${esc(id)}">${esc(title)}</h2><p>天界合计 <strong>${esc(probability(celestial))}</strong></p></div>${a(boxHref(id)+'/G','查看宝箱','heading-action')}</div>
+        <div class="grid-wrap">${htmlTable(['公会灵魂石','开箱率','相当天界合计'],rows)}</div>
       </section>`;
     });
-    content.innerHTML = heading('趣味数据','公会灵魂石和天界、神圣道具的单箱出率对比。') + `
-      <p class="short-note">按加入公会、未计入额外职业的条件计算。天界合计中，90 级关卡首领箱排除「灵魂石 - 折磨」，折磨瘟疫之地强度 20 关卡箱排除「被污染的灵魂石 - 折磨」，其余装备和材料照常计入。计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱该品质的合计出率，合计为 0 时显示「—」。</p>
+    content.innerHTML = heading('趣味数据','公会灵魂石和天界道具的单箱出率对比。') + `
+      <p class="short-note">按加入公会、未计入额外职业的条件，将天界饰品、武器、防具和材料的开箱率合计。排除折磨难度的灵魂石、被污染的灵魂石、空灵魂石、丰饶灵魂石和镀金灵魂石，计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱的天界合计。天界合计为 0 时显示「—」。</p>
       ${comparisons.join('')}`;
   }
 
