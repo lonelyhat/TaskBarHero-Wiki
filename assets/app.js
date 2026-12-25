@@ -281,7 +281,7 @@
       return;
     }
     if (key === 'stones') {
-      content.innerHTML += `<div class="filters">${select('stone-choice','选择灵魂石',stoneOptions)}</div><div class="stone-recipe" id="stone-recipe"></div><div id="guild-list" class="grid-wrap"></div>`;
+      content.innerHTML += `<div class="filters">${select('stone-choice','选择灵魂石',stoneOptions)}</div><div class="stone-recipe" id="stone-recipe"></div><p class="short-note">下表按已加入公会、未计入额外职业计算。点开宝箱可切换职业条件。</p><div id="guild-list" class="grid-wrap"></div>`;
       $('stone-choice').value = Object.hasOwn(d.guild.stones,stone) ? stone : stoneOptions[0][0];
       $('stone-recipe').innerHTML = stoneOptions.slice(0,2).map(([from],i)=>{
         const [to] = stoneOptions[i+1];
