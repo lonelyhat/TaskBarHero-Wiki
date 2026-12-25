@@ -232,6 +232,11 @@ input[type="checkbox"] { accent-color: var(--gold); }
 .coin-context h2 { color: #f4dab3; font-size: 1.06rem; }
 .coin-context .feature-stats { margin: 0; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); }
 .coin-context .filters,.coin-context .config { margin-bottom: 0; }
+.offering-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 16px; padding: 9px 12px; border: 1px solid var(--line); background: var(--panel); }
+.offering-controls :is(.config,.filters) { margin: 0; }
+.offering-controls .config { min-width: 0; }
+.offering-breakdown { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr)); gap: 12px; }
+.offering-breakdown .section { margin-top: 0; }
 .stone-recipe { margin-bottom: 12px; }
 .stone-recipe > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .85rem; color: var(--soft); }
 dialog { width: min(600px,calc(100% - 24px)); max-height: 75vh; padding: 12px; border: 2px solid #a57c4d; color: var(--text); background: #211c16; box-shadow: var(--step-shadow); }

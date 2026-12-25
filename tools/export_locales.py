@@ -52,8 +52,12 @@ TERMS = {
 
 
 def load_client(game):
-    import UnityPy
     data = game / "TaskBarHero_Data"
+    return read_locales(data), read_tables(data, TABLES)
+
+
+def read_locales(data):
+    import UnityPy
     location = data / "StreamingAssets/aa/StandaloneWindows64"
     keys = {}
     for obj in UnityPy.load(str(location / "localization-assets-shared_assets_all.bundle")).objects:
@@ -70,9 +74,13 @@ def load_client(game):
             table = keys[tree["m_Name"].split("_")[0]]
             strings.update({table[e["m_Id"]]:e["m_Localized"] for e in tree["m_TableData"] if e["m_Id"] in table})
         locales[tag] = strings
+    return locales
+
+
+def read_tables(data, table_names):
     assets = (data / "sharedassets0.assets").read_bytes()
     tables = {}
-    for name in TABLES:
+    for name in table_names:
         encoded = (name + "InfoData").encode("ascii")
         marker = struct.pack("<I", len(encoded)) + encoded + b"\x00" * (-len(encoded) % 4)
         matches = []
@@ -84,7 +92,7 @@ def load_client(game):
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one plaintext client table for {name}.")
         tables[name] = list(matches[0])
-    return locales, tables
+    return tables
 
 
 def keyed(tables, name, field):

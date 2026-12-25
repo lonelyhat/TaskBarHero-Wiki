@@ -30,7 +30,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = (n) => n == null ? '—' : n.toLocaleString(lang, {maximumFractionDigits: 4});
   const probability = (n) => n === 0 ? '0%' : n < 0.00000001 ? '<0.00000001%' : n.toLocaleString(lang,{maximumFractionDigits:n < 0.01 ? 8 : 4}) + '%';
-  const names = {home:uiText("总览"),guild:uiText("公会"),items:uiText("装备与材料"),relics:uiText("圣物与圣物匣"),boxes:uiText("宝箱掉落"),fun:uiText("趣味数据")};
+  const names = {home:uiText("总览"),guild:uiText("公会"),items:uiText("装备与材料"),relics:uiText("圣物与圣物匣"),boxes:uiText("宝箱掉落"),fun:uiText("趣味数据"),offering:uiText("供奉")};
   const parts = {MAINWEAPON:uiText("主武器"),WEAPON:uiText("主武器"),SUBWEAPON:uiText("副武器"),HELMET:uiText("头盔"),ARMOR:uiText("盔甲"),GLOVES:uiText("手套"),BOOTS:uiText("鞋子"),AMULET:uiText("护符"),RING:uiText("戒指"),EARRING:uiText("耳环"),EARING:uiText("耳环"),BRACER:uiText("护腕")};
   const types = {GEAR:uiText("装备"),MATERIAL:uiText("材料")};
   const recipe = {DECORATION:uiText("装饰"),ENGRAVING:uiText("雕刻"),INSCRIPTION:uiText("铭文")};
@@ -52,17 +52,22 @@
         normalize(name).includes(term) || normalize(en).includes(term) ? 2 : 3;
   const boxesById = new Map(d.boxes.map(b => [b.id, b]));
   const coinsById = new Map(d.coins.offerings.map(o=>[o.id,o]));
+  const anniversaryData = window.TBH_COIN_OFFERINGS;
+  const anniversaryCoins = anniversaryData?.build === d.build ? anniversaryData.offerings : [];
+  const anniversaryById = new Map(anniversaryCoins.flatMap(coin=>coin.variants.map(([key])=>[key,coin])));
   const relicById = new Map(d.relics.map(r=>[r.id,r]));
   const reliquaryById = new Map(d.reliquaries.map(r=>[r.id,r]));
   const itemRows = Object.entries(d.items);
   const grade = (key) => `<span class="grade ${esc(key)}">${esc(d.grades[key] || key || '—')}</span>`;
   const label = (key) => d.items[key]?.[0] || `#${key}`;
+  const offeringCoinName = coin => coin.names?.[lang] || label(coin.id);
+  const offeringHref = (key = '', params = '') => '#offering' + (key ? '/'+key : '') + (String(params) ? '?'+params : '');
   const boxHref = (k) => `#boxes/${encodeURIComponent(k)}`;
-  const itemHref = (k) => boxesById.has(k) ? boxHref(k) : coinsById.has(k) ? `#guild/coins/${k}` : relicById.has(k) || reliquaryById.has(k) ? `#relics/${encodeURIComponent(k)}` : `#items/${encodeURIComponent(k)}`;
+  const itemHref = (k) => boxesById.has(k) ? boxHref(k) : coinsById.has(k) ? `#guild/coins/${k}` : anniversaryById.has(k) ? offeringHref(anniversaryById.get(k).id) : relicById.has(k) || reliquaryById.has(k) ? `#relics/${encodeURIComponent(k)}` : `#items/${encodeURIComponent(k)}`;
   const a = (href, text, cls = 'row-link') => `<a class="${cls}" href="${esc(href)}">${esc(text)}</a>`;
   const sprite = (key, fallback = 'chest', size = '') => {
     const graphic = window.TBH_ICONS?.[key];
-    const rarity = d.items[key]?.[2] || boxesById.get(key)?.grade || '';
+    const rarity = d.items[key]?.[2] || boxesById.get(key)?.grade || anniversaryById.get(key)?.grade || '';
     return `<span class="entity-icon ${esc(size)} ${esc(rarity)}" aria-hidden="true">${graphic ? `<i class="sprite-art sheet-${graphic[0]}" style="--col:${graphic[1]};--row:${graphic[2]}"></i>` : icon(fallback)}</span>`;
   };
   const entity = (key, text, href, fallback = 'chest', compact = false) => `<a class="entity row-link${compact ? ' compact' : ''}" href="${esc(href)}"${d.items[key]?.[1] ? ` title="${esc(d.items[key][1])}"` : ''}>${sprite(key,fallback)}<span>${esc(text)}</span></a>`;
@@ -141,6 +146,7 @@
     ];
     const sections = [
       ['#guild',uiText("公会"),uiText("祭坛掉率、纪念币供奉、公会等级"),'193001','guild'],
+      ['#offering',uiText("供奉"),uiText("按等级和额外职业查询纪念币的逐件出率"),'160205','gem'],
       ['#items',uiText("装备与材料"),uiText("装备属性、材料能洗出的词条与范围"),'300001','shield'],
       ['#relics',uiText("圣物与圣物匣"),uiText("圣物属性、共鸣和供奉出率"),'710001','gem'],
       ['#boxes',uiText("宝箱掉落"),uiText("去哪刷、多久掉一次、每件物品的开箱率"),'960111','chest'],
@@ -403,16 +409,9 @@
       cardTable(uiText("这枚纪念币在哪里掉"),[uiText("公会祭坛"),uiText("每份战利品掉率")],sourceRows);
     $(bandId).value = 'LV80_999';
     const drawSummary = () => {
-      const rows = getResults();
-      const levels = new Set();
-      const rates = {GEAR:0,MATERIAL:0};
-      for (const [id,rate] of rows) {
-        const item = d.items[id];
-        rates[item[4]] += rate;
-        if (item[4] === 'GEAR' && item[3]) levels.add(item[3]);
-      }
+      const {levels,rates} = coinBreakdown(getResults());
       $('coin-summary').innerHTML = summary([[uiText("每次消耗"),`${uiText("1 枚币 + {0} 金币",fmt(coin.gold))}`],[uiText("所需魔方等级"),`${uiText("{0} 级",fmt(coin.level))}`],
-        [uiText("可出装备等级"),[...levels].sort((a,b)=>a-b).join('、')+uiText(" 级")],
+        [uiText("可出装备等级"),levels.join(' / ')+uiText(" 级")],
         [uiText("出装备"),probability(rates.GEAR)],[uiText("出材料"),probability(rates.MATERIAL)]]);
     };
     controls.forEach(id=>$(id).addEventListener('change',drawSummary));
@@ -425,6 +424,163 @@
       const item = d.items[id];
       return `<tr><td>${entity(id,item[0],itemHref(id),item[4] === 'GEAR' ? 'shield' : 'gem')}</td><td>${grade(item[2])}</td><td>${item[3] ? `${uiText("{0} 级",item[3])}` : uiText("材料")}</td>${rateCell(rate)}</tr>`;
     },[uiText("供奉结果"),uiText("稀有度"),uiText("等级／类型"),uiText("每次供奉出率")]);
+  }
+
+  const offeringGroups = {
+    anniversary:uiText("王国／帝国纪念币"),
+    guild:uiText("公会纪念币"),
+  };
+  const offeringKinds = {WEAPON:uiText("武器"),ARMOR:uiText("防具"),ACCESSORY:uiText("饰品"),MATERIAL:uiText("材料")};
+  const offeringOptions = [...anniversaryCoins.map(coin=>({...coin,group:'anniversary'})),
+    ...d.coins.offerings.map(coin=>({
+      ...coin,group:'guild',grade:d.items[coin.id][2],variants:[[coin.id,coin.gold]],
+    }))];
+  const defaultOfferingBand = 'LV80_999';
+  const offeringFlags = ['hunter','slayer'];
+
+  function offeringRows(coin, band, scenario) {
+    if (coin.group === 'guild') return [...coin.outcomes[band][scenario]];
+    return coin.outcomes[band].flatMap(row=>row[scenario+1] ? [[row[0],row[scenario+1]]] : []);
+  }
+
+  function coinBreakdown(rows) {
+    const grades = new Map();
+    const levels = new Set();
+    const rates = {GEAR:0,MATERIAL:0};
+    for (const [id,rate] of rows) {
+      const item = d.items[id];
+      rates[item[4]] += rate;
+      grades.set(item[2],(grades.get(item[2]) || 0) + rate);
+      if (item[4] === 'GEAR' && item[3]) levels.add(item[3]);
+    }
+    return {grades,levels:[...levels].sort((a,b)=>a-b),rates};
+  }
+
+  function offeringRewardKind(item) {
+    if (item[4] === 'MATERIAL') return 'MATERIAL';
+    if (item[6].endsWith('WEAPON')) return 'WEAPON';
+    return ['AMULET','RING','EARING','EARRING','BRACER'].includes(item[6]) ? 'ACCESSORY' : 'ARMOR';
+  }
+
+  function offerContext(params) {
+    const band = params.get('band');
+    const context = new URLSearchParams();
+    if (Object.hasOwn(d.coins.bands,band) && band !== defaultOfferingBand) context.set('band',band);
+    for (const key of offeringFlags) {
+      if (params.get(key) === '1') context.set(key,'1');
+    }
+    return context;
+  }
+
+  function offeringPage(id, params) {
+    const coin = id ? offeringOptions.find(entry=>entry.variants.some(([key])=>key===id)) : null;
+    const initial = offerContext(params);
+    const path = coin ? offeringHref(coin.id) : offeringHref();
+    const settings = `<div class="offering-controls">
+        <div class="filters">${select('offering-band',uiText("装备等级档位"),Object.entries(d.coins.bands))}</div>
+        <fieldset class="config"><legend>${uiText("额外职业")}</legend>
+          <label><input id="offering-hunter" type="checkbox">${uiText("已拥有猎手")}</label>
+          <label><input id="offering-slayer" type="checkbox">${uiText("已拥有屠戮者")}</label></fieldset>
+      </div>`;
+    const otherOfferings = a('#relics/offer',uiText("圣物与圣物匣供奉"),'heading-action');
+    content.innerHTML = coin
+      ? `${a(offeringHref('',initial),uiText("返回硬币一览"),'back')}
+        <div class="box-head">${sprite(coin.id,'gem','large')}<div><h1>${esc(offeringCoinName(coin))}</h1><div class="meta-line">${grade(coin.grade)}</div></div></div>
+        <div class="filters">${select('offering-coin',uiText("选择供奉硬币"),offeringOptions.map(entry=>[entry.id,d.grades[entry.grade]+' · '+offeringCoinName(entry)]))}</div>
+        ${settings}<div id="offering-breakdown"></div>
+        <section class="section"><div class="heading"><h2>${uiText("每件物品的供奉出率")}</h2></div>
+          <div class="filters">${field('offering-query',uiText("搜索供奉结果"),params.get('q') || '')}
+            ${select('offering-kind',uiText("全部类别"),Object.entries(offeringKinds))}
+            ${select('offering-grade',uiText("全部稀有度"),gradeOptions)}</div>
+          <div id="offering-items" class="grid-wrap"></div></section>`
+      : heading(uiText("供奉"),uiText("每次供奉 1 枚纪念币，获得 1 件装备或材料。点开硬币查看逐件出率。"),otherOfferings)
+        + settings + '<div id="offering-overview"></div>';
+    $('offering-band').value = initial.get('band') || defaultOfferingBand;
+    for (const key of offeringFlags) $('offering-'+key).checked = initial.has(key);
+    const sharedContext = () => offerContext(new URLSearchParams([
+      ['band',$('offering-band').value],
+      ...offeringFlags.map(key=>[key,$('offering-'+key).checked ? '1' : '0']),
+    ]));
+    const scenario = () => Number($('offering-hunter').checked) + 2 * Number($('offering-slayer').checked);
+    const band = () => $('offering-band').value || defaultOfferingBand;
+    const controls = ['offering-band','offering-hunter','offering-slayer'];
+
+    if (!coin) {
+      const draw = () => {
+        const context = sharedContext();
+        const highGrades = ['CELESTIAL','DIVINE','COSMIC'];
+        const headers = [uiText("纪念币"),uiText("稀有度"),uiText("出装备"),uiText("出材料"),...highGrades.map(key=>d.grades[key])];
+        $('offering-overview').innerHTML = Object.entries(offeringGroups).map(([group,title])=>{
+          const rows = offeringOptions.filter(entry=>entry.group === group).map(entry=>{
+            const {grades,rates} = coinBreakdown(offeringRows(entry,band(),scenario()));
+            return `<tr><td>${entity(entry.id,offeringCoinName(entry),offeringHref(entry.id,context),'gem',true)}</td>
+              <td>${grade(entry.grade)}</td>${rateCell(rates.GEAR)}${rateCell(rates.MATERIAL)}
+              ${highGrades.map(key=>rateCell(grades.get(key) || 0)).join('')}</tr>`;
+          });
+          return cardTable(title,headers,rows);
+        }).join('');
+        history.replaceState(null,'',offeringHref('',context));
+      };
+      controls.forEach(key=>$(key).addEventListener('change',draw));
+      draw();
+      return;
+    }
+
+    $('offering-coin').value = coin.id;
+    $('offering-kind').value = Object.hasOwn(offeringKinds,params.get('kind')) ? params.get('kind') : '';
+    $('offering-grade').value = Object.hasOwn(d.grades,params.get('grade')) ? params.get('grade') : '';
+    const itemControls = ['offering-query','offering-kind','offering-grade'];
+    const detailContext = () => {
+      const context = sharedContext();
+      for (const [name,control] of [['q','offering-query'],['kind','offering-kind'],['grade','offering-grade']]) {
+        const value = $(control).value.trim();
+        if (value) context.set(name,value);
+      }
+      return context;
+    };
+    const updateLocation = () => {
+      content.querySelector('.back').href = offeringHref('',sharedContext());
+      const context = detailContext().toString();
+      history.replaceState(null,'',path+(context ? '?'+context : ''));
+    };
+    $('offering-coin').addEventListener('change',event=>{
+      if (event.target.value) location.hash = offeringHref(event.target.value,detailContext());
+    });
+    let rewards = [];
+    const drawBreakdown = () => {
+      rewards = offeringRows(coin,band(),scenario()).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]));
+      const {grades,levels,rates} = coinBreakdown(rewards);
+      const costs = coin.variants.map(([key,gold])=>`<tr><td>${esc(key)}</td><td class="num">${fmt(gold)}</td></tr>`);
+      const gradeRows = gradeOptions.filter(([key])=>grades.has(key)).map(([key])=>`<tr><td>${grade(key)}</td>${rateCell(grades.get(key))}</tr>`);
+      $('offering-breakdown').innerHTML = summary([
+        [uiText("所需魔方等级"),fmt(coin.level)],
+        [uiText("可出装备等级"),levels.join(' / ')],
+        [uiText("出装备"),probability(rates.GEAR)],
+        [uiText("出材料"),probability(rates.MATERIAL)],
+      ]) + `<div class="offering-breakdown">
+        ${cardTable(uiText("金币费用"),[uiText("硬币 ID"),uiText("每次金币")],costs)}
+        ${cardTable(uiText("按稀有度看出率"),[uiText("稀有度"),uiText("每次供奉出率")],gradeRows)}
+        </div>`;
+    };
+    drawBreakdown();
+    const redrawItems = listPage('offering-items',itemControls,()=>rewards.filter(([key])=>{
+      const item = d.items[key];
+      return matches($('offering-query').value,key,item[0],item[1],localizedNames(key))
+        && (!$('offering-kind').value || offeringRewardKind(item)===$('offering-kind').value)
+        && (!$('offering-grade').value || item[2]===$('offering-grade').value);
+    }),([key,rate])=>{
+      const item = d.items[key];
+      const kind = offeringKinds[offeringRewardKind(item)];
+      return `<tr><td>${entity(key,item[0],itemHref(key),item[4] === 'GEAR' ? 'shield' : 'gem')}</td>
+        <td>${grade(item[2])}</td><td>${esc(kind)}</td><td class="num">${item[3] || '—'}</td>${rateCell(rate)}</tr>`;
+    },[uiText("供奉结果"),uiText("稀有度"),uiText("类型"),uiText("装备等级"),uiText("每次供奉出率")]);
+    controls.forEach(key=>$(key).addEventListener('change',()=>{
+      drawBreakdown();
+      redrawItems();
+      updateLocation();
+    }));
+    itemControls.forEach(key=>$(key).addEventListener(key==='offering-query' ? 'input' : 'change',updateLocation));
+    updateLocation();
   }
 
   function affixes(initial='') {
@@ -683,7 +839,16 @@
     let allGear = '';
     if (q) {
       for (const b of d.boxes.filter(b=>matches(q,b.name,b.en,b.id,localizedNames(b.id,'boxes')))) results.push([boxHref(b.id),b.name,uiText("宝箱"),b.id,nameRank(term,b.id,b.name,b.en)]);
-      for (const [key,item] of itemRows.filter(([key,i])=>!i[5] && !boxesById.has(key) && matches(q,key,i[0],i[1],localizedNames(key)))) {
+      for (const coin of anniversaryCoins) {
+        const name = offeringCoinName(coin);
+        const english = coin.names.en;
+        const ids = coin.variants.map(([key])=>key);
+        if (matches(q,...ids,...Object.values(coin.names))) {
+          const key = ids.includes(term) ? term : coin.id;
+          results.push([offeringHref(coin.id),name,d.grades[coin.grade],key,nameRank(term,key,name,english)]);
+        }
+      }
+      for (const [key,item] of itemRows.filter(([key,i])=>!i[5] && !boxesById.has(key) && !anniversaryById.has(key) && matches(q,key,i[0],i[1],localizedNames(key)))) {
         const type = coinsById.has(key) ? d.grades[item[2]] : relicById.has(key) ? uiText("圣物") : reliquaryById.has(key) ? uiText("圣物匣") : types[item[4]] || uiText("道具");
         const kind = isGear(key,item) ? `${uiText("{0} · {1} 级",d.grades[item[2]],item[3])}` : type;
         results.push([itemHref(key),item[0],kind,key,nameRank(term,key,item[0],item[1])]);
@@ -745,9 +910,10 @@
         if (key === 'coins') coinOffering(extra);
         else guild(key,extra);
         break;
+      case 'offering': offeringPage(key,new URLSearchParams(query)); break;
       case 'items':
         if (key === 'ranges') affixes(/^\d+$/.test(extra) ? extra : '');
-        else if (coinsById.has(key)) { location.replace(itemHref(key)); return; }
+        else if (coinsById.has(key) || anniversaryById.has(key)) { location.replace(itemHref(key)); return; }
         else if (Object.hasOwn(d.items,key)) itemDetail(key,d.items[key]);
         else if (key === 'materials') materials();
         else gearPage(new URLSearchParams(query));
