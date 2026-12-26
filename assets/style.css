@@ -140,6 +140,8 @@ input[type="checkbox"] { accent-color: var(--gold); }
 .fun-topic { scroll-margin-top: 75px; }
 .fun-topic > h3 { margin: 14px 0 5px; color: #f4dab3; font-size: .97rem; }
 .fun-topic > p + .grid-wrap { margin-top: 8px; }
+.radiant-rift-odds th[scope=colgroup] { text-align: center; }
+.radiant-rift-odds tbody th[scope=row] { background: transparent; font-size: inherit; }
 .fun-comparison .heading { flex-wrap: wrap; }
 .fun-comparison .table-wrap :is(th,td) { padding-inline: clamp(5px,2vw,12px); }
 .table-wrap .slot-cell { min-width: 82px; }

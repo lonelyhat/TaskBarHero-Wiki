@@ -202,7 +202,8 @@
       `<tr><td class="num number-accent">${uiText("{0} 级",level)}</td><td class="wrap">${stages.map(esc).join('<br>')}</td><td class="wrap">${esc(plague)}</td></tr>`);
     content.innerHTML = heading(uiText("闪耀与璀璨裂隙"),`${uiText("v{0} 的裂隙开启概率、关卡与入场券掉落冷却。",d.version)}`) + sectionTabs(boxTabs,'#boxes/rifts') + `
       <section class="rift-rules" aria-labelledby="rift-probabilities">
-        <h2 id="rift-probabilities">${uiText("裂隙开启概率")}</h2>
+        <div class="heading"><h2 id="rift-probabilities">${uiText("裂隙开启概率")}</h2>
+          ${a('#fun/radiant-rift',uiText("查看累计概率"),'heading-action')}</div>
         ${summary([[uiText("首领变为闪耀首领"),shiningRate],[uiText("封印宝箱开启璀璨裂隙"),radiantRate],[uiText("一次首领挑战的两步合计"),combinedRate]])}
         <p>${uiText("噩梦及以上的普通关卡和瘟疫之地共有 {0} 张图符合条件，每次符合条件的首领登场时都有 {1} 几率变为闪耀首领。击败闪耀首领且传送门有空位，才会开启对应等级的闪耀裂隙。",fmt(stageCount),shiningRate)}</p>
         <p>${uiText("在任一档闪耀裂隙内击破封印宝箱，均有 {0} 几率开启同级璀璨裂隙。以每次符合条件的首领挑战计算，{1} × {2} = {3}，前提是有传送门空位，并在开启闪耀裂隙后击破封印宝箱。",radiantRate,shiningRate,radiantRate,combinedRate)}</p>
@@ -355,6 +356,45 @@
     </section>`;
   }
 
+  function radiantRiftOdds() {
+    const shining = term('Dungeon_Name_Crack');
+    const radiant = term('Dungeon_Name_DeepCrack');
+    const miss = 1 - d.rifts.radiantPercent/100;
+    const dailyCounts = [1,2];
+    const dailyLabel = count => uiText("每天 {0} 次",count);
+    const dayFormat = new Intl.NumberFormat(lang,{maximumFractionDigits:2});
+    const expectation = dailyCounts.map(count=>[
+      dailyLabel(count),
+      uiText("{0} 天",dayFormat.format(1/(1-miss**count))),
+    ]);
+    const rows = Array.from({length:30},(_,index)=>{
+      const day = index+1;
+      const cells = dailyCounts.map(count=>{
+        const noRift = miss**(day*count)*100;
+        return rateCell(100-noRift) + `<td class="num">${esc(probability(noRift))}</td>`;
+      });
+      return `<tr><th scope="row" class="num">${fmt(day)}</th>${cells.join('')}</tr>`;
+    });
+    const measure = [
+      `<th scope="col">${uiText("至少出 1 次")}</th>`,
+      `<th scope="col">${uiText("一次未出")}</th>`,
+    ].join('');
+    return `<section id="radiant-rift" class="section fun-comparison fun-topic" aria-labelledby="radiant-rift-heading">
+      <div class="heading"><div><h2 id="radiant-rift-heading">${esc(uiText("{0}累计概率",radiant))}</h2>
+        <p id="radiant-rift-condition">${esc(uiText("每次在{0}里击破封印宝箱，都有 {1} 概率开启{2}。表格按每次独立判定计算。",shining,probability(d.rifts.radiantPercent),radiant))}</p></div>
+        ${a('#boxes/rifts',uiText("查看裂隙机制"),'heading-action')}</div>
+      <h3>${uiText("首次出现的平均等待时间")}</h3>
+      ${summary(expectation)}
+      <div class="grid-wrap"><div class="table-wrap"><table class="radiant-rift-odds" aria-labelledby="radiant-rift-heading" aria-describedby="radiant-rift-condition">
+        <colgroup></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
+        <thead><tr><th rowspan="2" scope="col">${uiText("连续天数")}</th>${dailyCounts.map(count=>`<th scope="colgroup" colspan="2">${esc(dailyLabel(count))}</th>`).join('')}</tr>
+        <tr>${measure.repeat(dailyCounts.length)}</tr></thead>
+        <tbody>${rows.join('')}</tbody>
+      </table></div></div>
+      <p class="short-note">${uiText("一次未出 = (1 − 单次触发率) 的「天数 × 每天次数」次方。至少出 1 次 = 1 − 一次未出。")}</p>
+    </section>`;
+  }
+
   function funData(topic) {
     const boxes = [
       ['920901',boxesById.get('920901').name],
@@ -389,12 +429,13 @@
       ['#fun/frozen-orb',label('425041')],
       ['#fun/guild-stone',uiText("公会灵魂石使用期望")],
       ['#fun/chest-comparison',uiText("宝箱出率对比")],
+      ['#fun/radiant-rift',term('Dungeon_Name_DeepCrack')],
     ];
     content.innerHTML = heading(uiText("趣味数据")) + sectionTabs(topics,'#fun/'+topic) + frozenOrbFarming() + guildStoneExpectation() + `
       <section id="chest-comparison" class="section fun-topic" aria-labelledby="chest-comparison-heading">
       <div class="heading"><h2 id="chest-comparison-heading">${uiText("宝箱出率对比")}</h2></div>
       <p class="short-note">${uiText("按加入公会、未计入额外职业的条件，将天界饰品、武器、防具和材料的开箱率合计。排除折磨难度的灵魂石、被污染的灵魂石、空灵魂石、丰饶灵魂石和镀金灵魂石，计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱的天界合计。天界合计为 0 时显示「—」。")}</p>
-      ${comparisons.join('')}</section>`;
+      ${comparisons.join('')}</section>` + radiantRiftOdds();
     return topics.some(([href])=>href==='#fun/'+topic) ? $(topic) : null;
   }
 
