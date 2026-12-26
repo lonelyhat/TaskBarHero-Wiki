@@ -278,7 +278,7 @@
       ${rateCell(atLeastOne)}</tr>`);
     const headers = [uiText("用法"),uiText("奖励份数"),uiText("每份出率"),uiText("期望件数"),uiText("至少出 1 件")];
     const rarity = [...eligibleGrades].map(key=>d.grades[key]);
-    return `<section class="section fun-comparison" aria-labelledby="guild-stone-expectation">
+    return `<section id="guild-stone" class="section fun-comparison fun-topic" aria-labelledby="guild-stone-expectation">
       <div class="heading"><h2 id="guild-stone-expectation">${uiText("公会灵魂石使用期望")}</h2></div>
       <p class="short-note">${esc(uiText("以 {0} 颗{1}为成本，比较直接使用与合成 1 颗{2}后使用。",guildStoneUpgradeCost,label(direct.altar.stone),label(upgrade.altar.stone)))}</p>
       ${relativeChange ? `<p>${esc(uiText("与直接使用相比，合成后使用的期望变化为 {0}。",relativeChange))}</p>` : ''}
@@ -288,7 +288,74 @@
     </section>`;
   }
 
-  function funData() {
+  function frozenOrbFarming() {
+    const item = '425041';
+    const classFlags = [new Set(),new Set(['501']),new Set(['501','601'])];
+    const normal = d.stages['1203'][3];
+    const stageName = id => {
+      const [name,act,stage,difficulty] = d.stages[id];
+      return `${difficulty} ${act}-${stage} · ${name}`;
+    };
+    const stageBoss = boxesById.get('920151');
+    const sources = [
+      ['930201',stageName('1210')],
+      [stageBoss.id,uiText("{0} 2-3 至 2-7",normal)],
+      ['920201',uiText("{0} 2-8 至 2-9、3-1 至 3-7（首领）",normal)],
+      ['910201',uiText("{0} 2-8 至 2-9、3-1 至 3-7（普通怪物）",normal)],
+    ];
+    const rates = new Map(sources.map(([key])=>[key,classFlags.map(flags=>boxItemOdds(boxesById.get(key),flags).get(item))]));
+    const classHeaders = [
+      uiText("未解锁额外职业"),uiText("解锁其中一个"),uiText("解锁两个额外职业"),
+    ];
+    const sourceRows = sources.map(([key,name])=>`<tr><td>${a(boxHref(key),name)}</td>${rates.get(key).map(rateCell).join('')}</tr>`);
+    const dailyHours = 8;
+    const chapterRunSeconds = 30;
+    const budget = dailyHours * 3600;
+    const idleChests = 60;
+    const idleCap = Math.floor(budget/stageBoss.cooldown);
+    const rounded = value => fmt(Math.round(value));
+    const days = (key,chests) => rates.get(key).map(p=>`<td class="num">${rounded(100/p/chests)}</td>`).join('');
+    const times = [
+      ['930201',uiText("2-10 每场 {0} 秒，含结算且门票充足",chapterRunSeconds),budget/chapterRunSeconds],
+      [stageBoss.id,uiText("2-3 至 2-7 每天开 {0} 箱",idleChests),idleChests],
+      [stageBoss.id,uiText("单刷 15 级首领箱，理论上限 {0} 箱／天",idleCap),idleCap],
+    ].map(([key,name,chests])=>`<tr><td>${esc(name)}</td>${days(key,chests)}</tr>`);
+    const dropRate = probability(stageBoss.sources.find(([key])=>key==='1203')[2]);
+    const cooldown = fmt(stageBoss.cooldown/60);
+    const tickets = rounded(100/rates.get('930201')[0]);
+    // v1.4.3 CraftingRecipe 6002002 / Drop 3602002, SynthesisRecipe 10102024 / Drop 3112045.
+    const craftRate = 100 * (250/4) / 100000;
+    const synthRate = 100 * 0.8 * 0.5 * (1429/4) / 21429;
+    const itemTitle = [d.grades[d.items[item][2]],label(item)].join(lang==='zh-Hans' ? '' : ' ');
+    const resonance = d.resonances['20512'].description.replace('301',term('HeroName_301'));
+    const alternatives = [
+      ['527174',d.unique[d.items['527174'][10]]+' '+uiText("闪电术的基础冷却最长时生效。")],
+      ['797055',resonance],
+      ['325193',d.unique[d.items['325193'][10]]],
+      ['428194',d.unique[d.items['428194'][10]]],
+    ];
+    return `<section id="frozen-orb" class="section fun-comparison fun-topic" aria-labelledby="frozen-orb-heading">
+      <div class="heading"><div><h2 id="frozen-orb-heading">${esc(uiText("{0}怎么刷",itemTitle))}</h2>
+        <p>${esc(uiText("{0} 级副武器。{1}",d.items[item][3],d.unique[d.items[item][10]]))}</p></div>
+        ${a(itemHref(item),uiText("查看装备"),'heading-action')}</div>
+      <p>${esc(uiText("有票刷 {0}。没有票时先挂 {1}，它在共用奖池的五关中波数最少。",stageName('1210'),stageName('1203')))}</p>
+      <div class="grid-wrap">${htmlTable([uiText("刷图路线"),...classHeaders],sourceRows)}</div>
+      <p class="short-note">${esc(uiText("额外职业为{0}和{1}。",term('HeroName_501'),term('HeroName_601')))} ${esc(uiText("以上为单箱出率。2-10 每次胜利消耗 1 颗{0}并给 1 箱，无 DLC 平均需约 {1} 场。2-3 至 2-7 的首领基础掉箱率为 {2}，冷却 {3} 分钟。",label('190001'),tickets,dropRate,cooldown))}</p>
+      <h3>${esc(uiText("每天 {0} 小时的期望天数",dailyHours))}</h3>
+      <div class="grid-wrap">${htmlTable([uiText("刷图条件"),...classHeaders],times)}</div>
+      <p class="short-note">${uiText("期望天数 = 1 ÷ 单箱出率 ÷ 每天开箱数。")}</p>
+      <h3>${uiText("合成与制作")}</h3>
+      <p>${esc(uiText("第 2 档装备合成消耗 9 件{0}装备。预览中 15 级产出率为 50% 时，单次约 {1}，平均约 {2} 次合成。",d.grades.IMMORTAL,
+        synthRate.toLocaleString(lang,{maximumFractionDigits:5})+'%',rounded(100/synthRate)))}</p>
+      <p>${esc(uiText("第 2 档副武器制作消耗 1 {0}和 1 {1}，无 DLC 单次 {2}，平均约 {3} 次。",label('140003'),label('140004'),
+        probability(craftRate),rounded(100/craftRate)))}</p>
+      <h3>${uiText("同类特效替代")}</h3>
+      <div class="grid-wrap">${htmlTable([uiText("装备"),uiText("稀有度"),uiText("效果")],alternatives.map(([key,effect])=>
+        `<tr><td>${entity(key,label(key),itemHref(key),'shield',true)}</td><td>${grade(d.items[key][2])}</td><td class="wrap">${esc(effect)}</td></tr>`))}</div>
+    </section>`;
+  }
+
+  function funData(topic) {
     const boxes = [
       ['920901',boxesById.get('920901').name],
       ['925220',boxesById.get('925220').name],
@@ -318,9 +385,17 @@
         <div class="grid-wrap">${htmlTable([uiText("公会灵魂石"),uiText("开箱率"),uiText("相当天界合计")],rows)}</div>
       </section>`;
     });
-    content.innerHTML = heading(uiText("趣味数据"),uiText("公会灵魂石的使用收益与宝箱掉率对比。")) + guildStoneExpectation() + `
+    const topics = [
+      ['#fun/frozen-orb',label('425041')],
+      ['#fun/guild-stone',uiText("公会灵魂石使用期望")],
+      ['#fun/chest-comparison',uiText("宝箱出率对比")],
+    ];
+    content.innerHTML = heading(uiText("趣味数据")) + sectionTabs(topics,'#fun/'+topic) + frozenOrbFarming() + guildStoneExpectation() + `
+      <section id="chest-comparison" class="section fun-topic" aria-labelledby="chest-comparison-heading">
+      <div class="heading"><h2 id="chest-comparison-heading">${uiText("宝箱出率对比")}</h2></div>
       <p class="short-note">${uiText("按加入公会、未计入额外职业的条件，将天界饰品、武器、防具和材料的开箱率合计。排除折磨难度的灵魂石、被污染的灵魂石、空灵魂石、丰饶灵魂石和镀金灵魂石，计算仍使用实际开箱的总权重。倍数为公会灵魂石出率除以同箱的天界合计。天界合计为 0 时显示「—」。")}</p>
-      ${comparisons.join('')}`;
+      ${comparisons.join('')}</section>`;
+    return topics.some(([href])=>href==='#fun/'+topic) ? $(topic) : null;
   }
 
   const itemTabs = [['#items',uiText("装备")],['#items/materials',uiText("材料")],['#items/ranges',uiText("词条范围")]];
@@ -923,7 +998,14 @@
         else if (relicById.has(key) || reliquaryById.has(key)) relicDetail(key);
         else relicCatalog(key === 'reliquaries');
         break;
-      case 'fun': funData(); break;
+      case 'fun': {
+        const topic = funData(key);
+        if (topic) {
+          topic.scrollIntoView({block:'start',behavior:'instant'});
+          return;
+        }
+        break;
+      }
       default: home();
     }
     window.scrollTo({top:0,behavior:'instant'});

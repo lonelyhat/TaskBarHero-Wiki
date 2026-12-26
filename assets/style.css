@@ -137,6 +137,9 @@ input[type="checkbox"] { accent-color: var(--gold); }
 .table-wrap tbody tr:hover { background: #33291e; }
 .table-wrap tbody tr:last-child td { border-bottom: 0; }
 .table-wrap .wrap,.table-wrap .slot-cell { white-space: normal; }
+.fun-topic { scroll-margin-top: 75px; }
+.fun-topic > h3 { margin: 14px 0 5px; color: #f4dab3; font-size: .97rem; }
+.fun-topic > p + .grid-wrap { margin-top: 8px; }
 .fun-comparison .heading { flex-wrap: wrap; }
 .fun-comparison .table-wrap :is(th,td) { padding-inline: clamp(5px,2vw,12px); }
 .table-wrap .slot-cell { min-width: 82px; }
